@@ -60,11 +60,11 @@ class TenancyService:
 
     async def create_document(self, org_id: str, doc_number: str) -> Document:
         doc = Document(org_id=org_id, doc_number=doc_number)
-        await self.tenant_db(org_id)["documents"].insert_one(to_document_mongo(doc))
+        await self._mongo.documents(org_id).insert_one(to_document_mongo(doc))
         return doc
 
     async def get_document(self, org_id: str, document_id: UUID) -> Document | None:
-        data = await self.tenant_db(org_id)["documents"].find_one({"_id": str(document_id)})
+        data = await self._mongo.documents(org_id).find_one({"_id": str(document_id)})
         return from_document_mongo(data) if data else None
 
 

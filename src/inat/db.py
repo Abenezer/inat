@@ -1,4 +1,8 @@
-from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
+from motor.motor_asyncio import (
+    AsyncIOMotorClient,
+    AsyncIOMotorCollection,
+    AsyncIOMotorDatabase,
+)
 
 
 def tenant_db_name(org_id: str) -> str:
@@ -16,6 +20,9 @@ class Mongo:
 
     def tenant_db(self, org_id: str) -> AsyncIOMotorDatabase:
         return self.client[tenant_db_name(org_id)]
+
+    def documents(self, org_id: str) -> AsyncIOMotorCollection:
+        return self.tenant_db(org_id)["documents"]
 
     async def ping(self) -> bool:
         result = await self.system_db.command("ping")

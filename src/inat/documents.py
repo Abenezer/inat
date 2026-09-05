@@ -15,6 +15,7 @@ class DocumentStatus(StrEnum):
     completed = "Completed"
     rejected = "Rejected"
     dispatch_failed = "DispatchFailed"
+    failed = "Failed"
 
 
 class Document(BaseModel):
@@ -25,6 +26,7 @@ class Document(BaseModel):
     source: str = "api"
     submitted_by: str = ""
     idempotency_key: str | None = None
+    content_type: str = ""
     file_ref: dict[str, str] | None = None
     extracted_text: str = ""
     document_type: str | None = None

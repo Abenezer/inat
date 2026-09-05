@@ -1,14 +1,20 @@
-from inat.ports import AuthContext, StorageRef
+from inat.ports import AuthContext, LLMResult, LLMUsage, StorageRef
 
 
 class FakeLLM:
-    def __init__(self, response: str = "fake-llm-response") -> None:
+    def __init__(self, response: str = "fake-llm-response", ocr_text: str | None = None) -> None:
         self.response = response
+        self.ocr_text = ocr_text if ocr_text is not None else response
         self.calls: list[tuple[str, str]] = []
+        self.ocr_calls: list[tuple[str, str]] = []
 
-    async def complete(self, *, system: str, user: str) -> str:
+    async def complete(self, *, system: str, user: str) -> LLMResult:
         self.calls.append((system, user))
-        return self.response
+        return LLMResult(text=self.response, usage=LLMUsage(model="fake-model"))
+
+    async def ocr(self, *, system: str, data: bytes, content_type: str) -> LLMResult:
+        self.ocr_calls.append((system, content_type))
+        return LLMResult(text=self.ocr_text, usage=LLMUsage(model="fake-model"))
 
 
 class FakeStorage:

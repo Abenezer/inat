@@ -15,8 +15,25 @@ class StorageRef:
     object_key: str
 
 
+@dataclass(frozen=True)
+class LLMUsage:
+    model: str = ""
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    latency_ms: int = 0
+    cost: float = 0.0
+
+
+@dataclass(frozen=True)
+class LLMResult:
+    text: str
+    usage: LLMUsage
+
+
 class LLMClient(Protocol):
-    async def complete(self, *, system: str, user: str) -> str: ...
+    async def complete(self, *, system: str, user: str) -> LLMResult: ...
+
+    async def ocr(self, *, system: str, data: bytes, content_type: str) -> LLMResult: ...
 
 
 class StorageClient(Protocol):

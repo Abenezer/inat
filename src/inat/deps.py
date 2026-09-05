@@ -7,14 +7,24 @@ from inat.config import Settings
 from inat.db import Mongo
 from inat.intake import IntakeService
 from inat.jobs import create_broker
-from inat.ports import AuthContext, LLMClient, Notifier, SessionValidator, StorageClient
+from inat.ports import (
+    AuthContext,
+    LLMClient,
+    LLMResult,
+    Notifier,
+    SessionValidator,
+    StorageClient,
+)
 from inat.storage import S3Storage, SettingsStorageResolver, StorageConfig
 from inat.tasks import register_tasks
 from inat.tenancy import TenancyService
 
 
 class LLMStub:
-    async def complete(self, *, system: str, user: str) -> str:
+    async def complete(self, *, system: str, user: str) -> LLMResult:
+        raise NotImplementedError("LLM adapter arrives with the AI understanding ticket")
+
+    async def ocr(self, *, system: str, data: bytes, content_type: str) -> LLMResult:
         raise NotImplementedError("LLM adapter arrives with the AI understanding ticket")
 
 
@@ -64,9 +74,8 @@ def build_container(
     )
     storage = storage or S3Storage(SettingsStorageResolver(mongo, platform_storage))
     broker = create_broker(config)
-    register_tasks(broker)
     tenancy = TenancyService(mongo)
-    return Container(
+    container = Container(
         config=config,
         mongo=mongo,
         tenancy=tenancy,
@@ -79,3 +88,5 @@ def build_container(
             mongo=mongo, tenancy=tenancy, storage=storage, broker=broker
         ),
     )
+    register_tasks(broker, container)
+    return container

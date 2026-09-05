@@ -42,7 +42,7 @@ class IntakeService:
         self._broker = broker
 
     def _documents(self, org_id: str):
-        return self._mongo.tenant_db(org_id)["documents"]
+        return self._mongo.documents(org_id)
 
     async def _replay(self, existing: dict[str, Any]) -> IntakeResult:
         doc = from_document_mongo(existing)
@@ -79,6 +79,7 @@ class IntakeService:
             source="api",
             submitted_by=submitter,
             idempotency_key=idempotency_key,
+            content_type=content_type,
             extracted_text=text or "",
             audit=[audit_entry("DocumentReceived")],
         )

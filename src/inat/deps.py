@@ -1,11 +1,15 @@
 from dataclasses import dataclass
 
 from fastapi import Request
+from taskiq import AsyncBroker
 
 from inat.config import Settings
 from inat.db import Mongo
+from inat.intake import IntakeService
+from inat.jobs import create_broker
 from inat.ports import AuthContext, LLMClient, Notifier, SessionValidator, StorageClient
 from inat.storage import S3Storage, SettingsStorageResolver, StorageConfig
+from inat.tasks import register_tasks
 from inat.tenancy import TenancyService
 
 
@@ -33,6 +37,8 @@ class Container:
     storage: StorageClient
     notifier: Notifier
     auth: SessionValidator
+    broker: AsyncBroker
+    intake: IntakeService
 
 
 def get_container(request: Request) -> Container:
@@ -57,12 +63,19 @@ def build_container(
         path_style=True,
     )
     storage = storage or S3Storage(SettingsStorageResolver(mongo, platform_storage))
+    broker = create_broker(config)
+    register_tasks(broker)
+    tenancy = TenancyService(mongo)
     return Container(
         config=config,
         mongo=mongo,
-        tenancy=TenancyService(mongo),
+        tenancy=tenancy,
         llm=llm or LLMStub(),
         storage=storage,
         notifier=notifier or NotifierStub(),
         auth=auth or SessionValidatorStub(),
+        broker=broker,
+        intake=IntakeService(
+            mongo=mongo, tenancy=tenancy, storage=storage, broker=broker
+        ),
     )

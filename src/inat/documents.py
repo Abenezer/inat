@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 from uuid import UUID, uuid4
@@ -23,6 +24,7 @@ class Document(BaseModel):
     status: DocumentStatus = DocumentStatus.received
     source: str = "api"
     submitted_by: str = ""
+    idempotency_key: str | None = None
     file_ref: dict[str, str] | None = None
     extracted_text: str = ""
     document_type: str | None = None
@@ -31,6 +33,10 @@ class Document(BaseModel):
     confidence: float | None = None
     llm_usage: list[dict[str, Any]] = Field(default_factory=list)
     audit: list[dict[str, Any]] = Field(default_factory=list)
+
+
+def audit_entry(action: str, actor: str = "system", **detail: Any) -> dict[str, Any]:
+    return {"action": action, "actor": actor, "time": datetime.now(UTC).isoformat(), **detail}
 
 
 def to_document_mongo(doc: Document) -> dict[str, Any]:

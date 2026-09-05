@@ -5,17 +5,17 @@ import taskiq_fastapi
 from fastapi import FastAPI
 
 from inat import __version__
+from inat.api.documents import router as documents_router
 from inat.api.health import router as health_router
 from inat.config import Settings
 from inat.deps import Container, build_container
-from inat.jobs import configure_broker
 
 
 def create_app(config: Settings | None = None, container: Container | None = None) -> FastAPI:
     config = config or Settings()
     owns_container = container is None
     container = container or build_container(config)
-    broker = configure_broker(config)
+    broker = container.broker
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -27,6 +27,7 @@ def create_app(config: Settings | None = None, container: Container | None = Non
     app.state.container = container
     app.state.broker = broker
     app.include_router(health_router)
+    app.include_router(documents_router)
     taskiq_fastapi.init(broker, app)
     return app
 

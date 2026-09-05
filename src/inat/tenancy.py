@@ -28,6 +28,11 @@ class TenancyService:
     async def provision(self, org_id: str) -> None:
         await self.ensure_schema()
         tenant_db = self.tenant_db(org_id)
+        await tenant_db["documents"].create_index(
+            "idempotency_key",
+            unique=True,
+            partialFilterExpression={"idempotency_key": {"$type": "string"}},
+        )
         try:
             await self._tenants.insert_one(
                 {"org_id": org_id, "tenant_db": tenant_db_name(org_id), "created_at": _now()}

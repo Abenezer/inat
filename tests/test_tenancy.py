@@ -4,7 +4,7 @@ async def test_provisioning_creates_tenant_database_with_seed(container) -> None
     await service.provision("org-cdt")
 
     tenant = service.tenant_db("org-cdt")
-    assert set(await tenant.list_collection_names()) == {"document_types", "settings"}
+    assert set(await tenant.list_collection_names()) == {"document_types", "settings", "documents"}
     types = await tenant["document_types"].count_documents({})
     assert types == 7
     settings = await tenant["settings"].find_one({"_id": "tenant"})

@@ -15,10 +15,10 @@ class Settings(BaseSettings):
     catch_api_key: str = ""
     openrouter_api_key: str = ""
     openrouter_model: str = "google/gemini-2.5-flash"
-    minio_endpoint: str = "localhost:9000"
-    minio_access_key: str = "minioadmin"
-    minio_secret_key: str = "minioadmin"
-    minio_secure: bool = False
+    s3_endpoint: str = "localhost:9000"
+    s3_access_key: str = "rustfsadmin"
+    s3_secret_key: str = "rustfsadmin"
+    s3_secure: bool = False
     default_storage_bucket: str = "documents"
     max_file_size_bytes: int = 25 * 1024 * 1024
     review_base_url: str = "http://localhost:8000"

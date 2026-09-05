@@ -91,10 +91,10 @@ def build_container(
     mongo = Mongo(config.mongo_uri, config.mongo_db)
     platform_storage = StorageConfig(
         bucket=config.default_storage_bucket,
-        endpoint=config.minio_endpoint,
-        access_key=config.minio_access_key,
-        secret_key=config.minio_secret_key,
-        secure=config.minio_secure,
+        endpoint=config.s3_endpoint,
+        access_key=config.s3_access_key,
+        secret_key=config.s3_secret_key,
+        secure=config.s3_secure,
         path_style=True,
     )
     storage = storage or S3Storage(SettingsStorageResolver(mongo, platform_storage))

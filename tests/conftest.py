@@ -42,7 +42,7 @@ async def container(config: Settings) -> AsyncGenerator[Container, None]:
         notifier=FakeNotifier(),
         auth=FakeSessionValidator(),
     )
-    await c.mongo.client.drop_database(config.mongo_db)
+    await c.mongo.drop_all()
     yield c
     await c.mongo.close()
 

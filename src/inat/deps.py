@@ -5,6 +5,7 @@ from fastapi import Request
 from inat.config import Settings
 from inat.db import Mongo
 from inat.ports import AuthContext, LLMClient, Notifier, SessionValidator, StorageClient
+from inat.tenancy import TenancyService
 
 
 class LLMStub:
@@ -34,6 +35,7 @@ class SessionValidatorStub:
 class Container:
     config: Settings
     mongo: Mongo
+    tenancy: TenancyService
     llm: LLMClient
     storage: StorageClient
     notifier: Notifier
@@ -52,9 +54,11 @@ def build_container(
     notifier: Notifier | None = None,
     auth: SessionValidator | None = None,
 ) -> Container:
+    mongo = Mongo(config.mongo_uri, config.mongo_db)
     return Container(
         config=config,
-        mongo=Mongo(config.mongo_uri, config.mongo_db),
+        mongo=mongo,
+        tenancy=TenancyService(mongo),
         llm=llm or LLMStub(),
         storage=storage or StorageStub(),
         notifier=notifier or NotifierStub(),

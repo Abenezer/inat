@@ -1,4 +1,4 @@
-from inat.ports import AuthContext
+from inat.ports import AuthContext, StorageRef
 
 
 class FakeLLM:
@@ -15,13 +15,19 @@ class FakeStorage:
     def __init__(self) -> None:
         self.objects: list[dict] = []
 
-    async def put_object(self, *, bucket: str, key: str, data: bytes, content_type: str) -> None:
+    async def put_object(
+        self, *, org_id: str, object_key: str, data: bytes, content_type: str
+    ) -> StorageRef:
         self.objects.append(
-            {"bucket": bucket, "key": key, "data": data, "content_type": content_type}
+            {"org_id": org_id, "object_key": object_key, "data": data, "content_type": content_type}
         )
+        return StorageRef(bucket="documents", object_key=object_key)
 
-    async def presign_get(self, *, bucket: str, key: str, expires_seconds: int) -> str:
-        return f"https://storage.example/{bucket}/{key}?expires={expires_seconds}"
+    async def get_object(self, *, org_id: str, object_key: str) -> bytes:
+        return next(o["data"] for o in self.objects if o["object_key"] == object_key)
+
+    async def presign_get(self, *, org_id: str, object_key: str, expires_seconds: int = 900) -> str:
+        return f"https://storage.example/{object_key}?expires={expires_seconds}"
 
 
 class FakeNotifier:

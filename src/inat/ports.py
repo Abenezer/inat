@@ -9,16 +9,26 @@ class AuthContext:
     roles: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class StorageRef:
+    bucket: str
+    object_key: str
+
+
 class LLMClient(Protocol):
     async def complete(self, *, system: str, user: str) -> str: ...
 
 
 class StorageClient(Protocol):
     async def put_object(
-        self, *, bucket: str, key: str, data: bytes, content_type: str
-    ) -> None: ...
+        self, *, org_id: str, object_key: str, data: bytes, content_type: str
+    ) -> StorageRef: ...
 
-    async def presign_get(self, *, bucket: str, key: str, expires_seconds: int) -> str: ...
+    async def get_object(self, *, org_id: str, object_key: str) -> bytes: ...
+
+    async def presign_get(
+        self, *, org_id: str, object_key: str, expires_seconds: int = 900
+    ) -> str: ...
 
 
 class Notifier(Protocol):

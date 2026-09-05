@@ -21,3 +21,4 @@ class Settings(BaseSettings):
     minio_secure: bool = False
     default_storage_bucket: str = "documents"
     max_file_size_bytes: int = 25 * 1024 * 1024
+    review_base_url: str = "http://localhost:8000"

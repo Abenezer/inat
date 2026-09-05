@@ -3,16 +3,21 @@ from uuid import UUID
 
 from taskiq import AsyncBroker, TaskiqDepends
 
+from inat.config import Settings
 from inat.db import Mongo
 from inat.extract import TextExtractor
-from inat.ports import LLMClient, StorageClient
+from inat.ports import LLMClient, Notifier, StorageClient
+from inat.settings import SettingsService
 from inat.understanding import UnderstandingService
 
 
 class PipelineServices(Protocol):
+    config: Settings
     mongo: Mongo
     storage: StorageClient
     llm: LLMClient
+    notifier: Notifier
+    settings: SettingsService
 
 
 def register_tasks(broker: AsyncBroker, container: PipelineServices) -> None:
@@ -33,6 +38,9 @@ def register_tasks(broker: AsyncBroker, container: PipelineServices) -> None:
         await UnderstandingService(
             mongo=services.mongo,
             llm=services.llm,
+            notifier=services.notifier,
+            settings=services.settings,
+            review_base_url=services.config.review_base_url,
         ).run(document, org_id)
 
     broker.register_task(process_document, task_name="process_document")

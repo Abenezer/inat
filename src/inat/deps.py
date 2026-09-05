@@ -1,9 +1,11 @@
 from dataclasses import dataclass
+from typing import Annotated
 
-from fastapi import Request
+from fastapi import Depends, Header, HTTPException, Request
 from pydantic import BaseModel
 from taskiq import AsyncBroker
 
+from inat.catch import CatchNotifier
 from inat.config import Settings
 from inat.db import Mongo
 from inat.intake import IntakeService
@@ -18,6 +20,7 @@ from inat.ports import (
     StorageClient,
     StructuredResult,
 )
+from inat.settings import SettingsService
 from inat.storage import S3Storage, SettingsStorageResolver, StorageConfig
 from inat.tasks import register_tasks
 from inat.tenancy import TenancyService
@@ -36,11 +39,6 @@ class LLMStub:
         raise NotImplementedError("OpenRouter adapter requires an API key")
 
 
-class NotifierStub:
-    async def send(self, **_: object) -> None:
-        raise NotImplementedError("Notifier adapter arrives with the review notifications ticket")
-
-
 class SessionValidatorStub:
     async def validate(self, cookie: str) -> AuthContext | None:
         raise NotImplementedError("Auth adapter arrives with the review ticket")
@@ -57,10 +55,29 @@ class Container:
     auth: SessionValidator
     broker: AsyncBroker
     intake: IntakeService
+    settings: SettingsService
 
 
 def get_container(request: Request) -> Container:
     return request.app.state.container
+
+
+async def get_auth_context(
+    container: Annotated[Container, Depends(get_container)],
+    cookie: Annotated[str | None, Header(alias="Cookie")] = None,
+) -> AuthContext:
+    if not cookie:
+        raise HTTPException(status_code=401, detail="missing session cookie")
+    auth = await container.auth.validate(cookie)
+    if auth is None:
+        raise HTTPException(status_code=401, detail="invalid session")
+    return auth
+
+
+def require_admin(auth: Annotated[AuthContext, Depends(get_auth_context)]) -> AuthContext:
+    if not ({"owner", "admin"} & set(auth.roles)):
+        raise HTTPException(status_code=403, detail="admin role required")
+    return auth
 
 
 def build_container(
@@ -89,12 +106,14 @@ def build_container(
         tenancy=tenancy,
         llm=llm or _default_llm(config),
         storage=storage,
-        notifier=notifier or NotifierStub(),
+        notifier=notifier
+        or CatchNotifier(base_url=config.catch_api_url, api_key=config.catch_api_key),
         auth=auth or SessionValidatorStub(),
         broker=broker,
         intake=IntakeService(
             mongo=mongo, tenancy=tenancy, storage=storage, broker=broker
         ),
+        settings=SettingsService(mongo=mongo),
     )
     register_tasks(broker, container)
     return container

@@ -42,8 +42,10 @@ class TenancyService:
         await tenant_db["document_types"].insert_many(
             [t.model_dump(mode="json") for t in SYSTEM_DOCUMENT_TYPES]
         )
-        await tenant_db["settings"].insert_one(
-            {"_id": "tenant", "org_id": org_id, "created_at": _now()}
+        await tenant_db["settings"].update_one(
+            {"_id": "tenant"},
+            {"$setOnInsert": {"org_id": org_id, "created_at": _now()}},
+            upsert=True,
         )
 
     async def next_document_id(self, org_id: str) -> str:

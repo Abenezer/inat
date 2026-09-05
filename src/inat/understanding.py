@@ -1,6 +1,8 @@
+import logging
 from dataclasses import dataclass
 from uuid import UUID
 
+from httpx import HTTPError
 from pydantic import BaseModel, Field
 
 from inat.db import Mongo
@@ -13,8 +15,11 @@ from inat.documents import (
     record_usage,
 )
 from inat.domain import DocumentType
-from inat.ports import LLMClient
+from inat.ports import LLMClient, Notifier
 from inat.schemas import compile_document_type
+from inat.settings import SettingsService
+
+logger = logging.getLogger(__name__)
 
 CLASSIFY_SYSTEM = (
     "You classify business documents into one of the given document types. "
@@ -42,9 +47,20 @@ class ClassificationResult:
 
 
 class UnderstandingService:
-    def __init__(self, *, mongo: Mongo, llm: LLMClient) -> None:
+    def __init__(
+        self,
+        *,
+        mongo: Mongo,
+        llm: LLMClient,
+        notifier: Notifier,
+        settings: SettingsService,
+        review_base_url: str,
+    ) -> None:
         self._mongo = mongo
         self._llm = llm
+        self._notifier = notifier
+        self._settings = settings
+        self._review_base_url = review_base_url
 
     async def run(self, document_id: UUID, org_id: str) -> None:
         data = await self._mongo.documents(org_id).find_one({"_id": str(document_id)})
@@ -65,6 +81,7 @@ class UnderstandingService:
             return
 
         await self._finalize(doc, classification, metadata, summary)
+        await self._request_review(doc, classification, metadata, summary)
 
     async def _classify(self, doc: Document, org_id: str) -> ClassificationResult:
         types = await self._mongo.tenant_db(org_id)["document_types"].find({}).to_list(None)
@@ -135,3 +152,34 @@ class UnderstandingService:
 
     async def _update(self, doc: Document, update: dict) -> None:
         await self._mongo.documents(doc.org_id).update_one({"_id": str(doc.id)}, update)
+
+    async def _request_review(
+        self, doc: Document, classification: ClassificationResult, metadata: dict, summary: str
+    ) -> None:
+        await push_audit(self._mongo, doc.id, doc.org_id, "ReviewRequested")
+        settings = await self._settings.get(doc.org_id)
+        phone = settings["notificationPhone"]
+        if not phone:
+            return
+        try:
+            await self._notifier.send(
+                org_id=doc.org_id,
+                recipient=phone,
+                content=_review_card(doc, classification, metadata, summary),
+                action_url=f"{self._review_base_url}/review/{doc.id}",
+            )
+        except HTTPError as exc:
+            logger.warning("review notification failed for %s: %s", doc.id, exc)
+
+
+def _review_card(
+    doc: Document, classification: ClassificationResult, metadata: dict, summary: str
+) -> str:
+    lines = [
+        f"New document awaiting review: {doc.doc_number}",
+        f"Type: {classification.document_type.name}",
+        f"Confidence: {classification.confidence:.0%}",
+    ]
+    lines.extend(f"{key}: {value}" for key, value in metadata.items())
+    lines.append(f"Summary: {summary}")
+    return "\n".join(lines)

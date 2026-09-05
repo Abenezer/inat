@@ -1,0 +1,137 @@
+from dataclasses import dataclass
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from inat.db import Mongo
+from inat.documents import (
+    Document,
+    DocumentStatus,
+    from_document_mongo,
+    push_audit,
+    record_failure,
+    record_usage,
+)
+from inat.domain import DocumentType
+from inat.ports import LLMClient
+from inat.schemas import compile_document_type
+
+CLASSIFY_SYSTEM = (
+    "You classify business documents into one of the given document types. "
+    "Choose the single best match and return only the classification as JSON."
+)
+METADATA_SYSTEM = (
+    "Extract the requested structured fields from the document text. "
+    "Use only values present in the text. Return exactly the requested fields as JSON."
+)
+SUMMARY_SYSTEM = (
+    "Write a concise, human-readable 2-4 sentence summary of the document "
+    "for a reviewer who will decide whether to approve it."
+)
+
+
+class ClassificationResponse(BaseModel):
+    document_type: str
+    confidence: float = Field(ge=0.0, le=1.0)
+
+
+@dataclass(frozen=True)
+class ClassificationResult:
+    document_type: DocumentType
+    confidence: float
+
+
+class UnderstandingService:
+    def __init__(self, *, mongo: Mongo, llm: LLMClient) -> None:
+        self._mongo = mongo
+        self._llm = llm
+
+    async def run(self, document_id: UUID, org_id: str) -> None:
+        data = await self._mongo.documents(org_id).find_one({"_id": str(document_id)})
+        if data is None:
+            return
+        doc = from_document_mongo(data)
+        if doc.status != DocumentStatus.processing:
+            return
+
+        try:
+            classification = await self._classify(doc, org_id)
+            metadata = await self._extract_metadata(doc, org_id, classification.document_type)
+            summary = await self._summarize(doc, classification.document_type, metadata)
+        except Exception as exc:
+            await record_failure(
+                self._mongo, doc.id, doc.org_id, action="UnderstandingFailed", reason=str(exc)
+            )
+            return
+
+        await self._finalize(doc, classification, metadata, summary)
+
+    async def _classify(self, doc: Document, org_id: str) -> ClassificationResult:
+        types = await self._mongo.tenant_db(org_id)["document_types"].find({}).to_list(None)
+        if not types:
+            raise ValueError("tenant has no document types")
+        type_list = "\n".join(f"- {t['code']}: {t['name']}" for t in types)
+        result = await self._llm.extract(
+            system=CLASSIFY_SYSTEM,
+            user=(
+                f"Document text:\n{doc.extracted_text}\n\n"
+                f"Choose from these types:\n{type_list}\n\nReturn the classification."
+            ),
+            response_model=ClassificationResponse,
+        )
+        await record_usage(self._mongo, doc.id, doc.org_id, result.usage, step="classification")
+        await push_audit(self._mongo, doc.id, doc.org_id, "Classified")
+        selected = next((t for t in types if t["code"] == result.data.document_type), None)
+        if selected is None:
+            raise ValueError(f"classifier returned unknown type {result.data.document_type!r}")
+        return ClassificationResult(
+            document_type=DocumentType(**selected), confidence=result.data.confidence
+        )
+
+    async def _extract_metadata(
+        self, doc: Document, org_id: str, doc_type: DocumentType
+    ) -> dict:
+        model = compile_document_type(doc_type)
+        result = await self._llm.extract(
+            system=METADATA_SYSTEM,
+            user=(
+                f"Document type: {doc_type.name}\n"
+                f"Document text:\n{doc.extracted_text}\n\nExtract the fields."
+            ),
+            response_model=model,
+        )
+        await record_usage(self._mongo, doc.id, doc.org_id, result.usage, step="metadata")
+        await push_audit(self._mongo, doc.id, doc.org_id, "MetadataExtracted")
+        return result.data.model_dump(mode="json")
+
+    async def _summarize(self, doc: Document, doc_type: DocumentType, metadata: dict) -> str:
+        result = await self._llm.complete(
+            system=SUMMARY_SYSTEM,
+            user=(
+                f"Document type: {doc_type.name}\n"
+                f"Extracted fields: {metadata}\n"
+                f"Document text:\n{doc.extracted_text}\n\nWrite the summary."
+            ),
+        )
+        await record_usage(self._mongo, doc.id, doc.org_id, result.usage, step="summary")
+        await push_audit(self._mongo, doc.id, doc.org_id, "SummaryGenerated")
+        return result.text
+
+    async def _finalize(
+        self, doc: Document, classification: ClassificationResult, metadata: dict, summary: str
+    ) -> None:
+        await self._update(
+            doc,
+            {
+                "$set": {
+                    "status": DocumentStatus.pending_review.value,
+                    "document_type": classification.document_type.code,
+                    "metadata": metadata,
+                    "summary": summary,
+                    "confidence": classification.confidence,
+                }
+            },
+        )
+
+    async def _update(self, doc: Document, update: dict) -> None:
+        await self._mongo.documents(doc.org_id).update_one({"_id": str(doc.id)}, update)

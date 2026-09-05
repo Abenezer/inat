@@ -1,12 +1,26 @@
-from inat.ports import AuthContext, LLMResult, LLMUsage, StorageRef
+from datetime import date
+from decimal import Decimal
+from types import UnionType
+from typing import Any, get_args, get_origin
+
+from pydantic import BaseModel, EmailStr
+
+from inat.ports import AuthContext, LLMResult, LLMUsage, StorageRef, StructuredResult
 
 
 class FakeLLM:
-    def __init__(self, response: str = "fake-llm-response", ocr_text: str | None = None) -> None:
+    def __init__(
+        self,
+        response: str = "fake-llm-response",
+        ocr_text: str | None = None,
+        structured: dict[type[BaseModel], dict] | None = None,
+    ) -> None:
         self.response = response
         self.ocr_text = ocr_text if ocr_text is not None else response
+        self.structured = structured or {}
         self.calls: list[tuple[str, str]] = []
         self.ocr_calls: list[tuple[str, str]] = []
+        self.extract_calls: list[tuple[str, str]] = []
 
     async def complete(self, *, system: str, user: str) -> LLMResult:
         self.calls.append((system, user))
@@ -15,6 +29,42 @@ class FakeLLM:
     async def ocr(self, *, system: str, data: bytes, content_type: str) -> LLMResult:
         self.ocr_calls.append((system, content_type))
         return LLMResult(text=self.ocr_text, usage=LLMUsage(model="fake-model"))
+
+    async def extract[T: BaseModel](
+        self, *, system: str, user: str, response_model: type[T]
+    ) -> StructuredResult[T]:
+        self.extract_calls.append((system, user))
+        if response_model in self.structured:
+            data = response_model.model_validate(self.structured[response_model])
+        else:
+            data = response_model(**_fake_values(response_model))
+        return StructuredResult(data=data, usage=LLMUsage(model="fake-model"))
+
+
+def _fake_values(model: type[BaseModel]) -> dict[str, Any]:
+    values: dict[str, Any] = {}
+    for name, field in model.model_fields.items():
+        values[name] = _fake_value(field.annotation)
+    return values
+
+
+def _fake_value(annotation: Any) -> Any:
+    if get_origin(annotation) is UnionType:
+        args = get_args(annotation)
+        annotation = next(a for a in args if a is not type(None))
+    if annotation is str:
+        return "fake-value"
+    if annotation is int:
+        return 1
+    if annotation is float:
+        return 1.0
+    if annotation is Decimal:
+        return Decimal("1.00")
+    if annotation is date:
+        return date(2026, 1, 1)
+    if annotation is EmailStr:
+        return "fake@example.com"
+    raise NotImplementedError(f"fake has no value for field type {annotation!r}")
 
 
 class FakeStorage:
@@ -32,7 +82,9 @@ class FakeStorage:
     async def get_object(self, *, org_id: str, object_key: str) -> bytes:
         return next(o["data"] for o in self.objects if o["object_key"] == object_key)
 
-    async def presign_get(self, *, org_id: str, object_key: str, expires_seconds: int = 900) -> str:
+    async def presign_get(
+        self, *, org_id: str, object_key: str, expires_seconds: int = 900
+    ) -> str:
         return f"https://storage.example/{object_key}?expires={expires_seconds}"
 
 

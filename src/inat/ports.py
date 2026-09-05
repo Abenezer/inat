@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from typing import Protocol
 
+from pydantic import BaseModel
+
 
 @dataclass(frozen=True)
 class AuthContext:
@@ -30,10 +32,20 @@ class LLMResult:
     usage: LLMUsage
 
 
+@dataclass(frozen=True)
+class StructuredResult[T]:
+    data: T
+    usage: LLMUsage
+
+
 class LLMClient(Protocol):
     async def complete(self, *, system: str, user: str) -> LLMResult: ...
 
     async def ocr(self, *, system: str, data: bytes, content_type: str) -> LLMResult: ...
+
+    async def extract[T: BaseModel](
+        self, *, system: str, user: str, response_model: type[T]
+    ) -> StructuredResult[T]: ...
 
 
 class StorageClient(Protocol):

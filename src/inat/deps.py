@@ -1,12 +1,14 @@
 from dataclasses import dataclass
 
 from fastapi import Request
+from pydantic import BaseModel
 from taskiq import AsyncBroker
 
 from inat.config import Settings
 from inat.db import Mongo
 from inat.intake import IntakeService
 from inat.jobs import create_broker
+from inat.openrouter import OpenRouterLLM
 from inat.ports import (
     AuthContext,
     LLMClient,
@@ -14,6 +16,7 @@ from inat.ports import (
     Notifier,
     SessionValidator,
     StorageClient,
+    StructuredResult,
 )
 from inat.storage import S3Storage, SettingsStorageResolver, StorageConfig
 from inat.tasks import register_tasks
@@ -22,10 +25,15 @@ from inat.tenancy import TenancyService
 
 class LLMStub:
     async def complete(self, *, system: str, user: str) -> LLMResult:
-        raise NotImplementedError("LLM adapter arrives with the AI understanding ticket")
+        raise NotImplementedError("OpenRouter adapter requires an API key")
 
     async def ocr(self, *, system: str, data: bytes, content_type: str) -> LLMResult:
-        raise NotImplementedError("LLM adapter arrives with the AI understanding ticket")
+        raise NotImplementedError("OpenRouter adapter requires an API key")
+
+    async def extract[T: BaseModel](
+        self, *, system: str, user: str, response_model: type[T]
+    ) -> StructuredResult[T]:
+        raise NotImplementedError("OpenRouter adapter requires an API key")
 
 
 class NotifierStub:
@@ -79,7 +87,7 @@ def build_container(
         config=config,
         mongo=mongo,
         tenancy=tenancy,
-        llm=llm or LLMStub(),
+        llm=llm or _default_llm(config),
         storage=storage,
         notifier=notifier or NotifierStub(),
         auth=auth or SessionValidatorStub(),
@@ -90,3 +98,9 @@ def build_container(
     )
     register_tasks(broker, container)
     return container
+
+
+def _default_llm(config: Settings) -> LLMClient:
+    if config.openrouter_api_key:
+        return OpenRouterLLM(api_key=config.openrouter_api_key, model=config.openrouter_model)
+    return LLMStub()

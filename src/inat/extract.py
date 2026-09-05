@@ -4,8 +4,15 @@ from uuid import UUID
 from pypdf import PdfReader
 
 from inat.db import Mongo
-from inat.documents import Document, DocumentStatus, audit_entry, from_document_mongo
-from inat.ports import LLMClient, LLMUsage, StorageClient
+from inat.documents import (
+    Document,
+    DocumentStatus,
+    audit_entry,
+    from_document_mongo,
+    record_failure,
+    record_usage,
+)
+from inat.ports import LLMClient, StorageClient
 
 OCR_SYSTEM_PROMPT = (
     "Extract all text from this document image verbatim. "
@@ -62,7 +69,7 @@ class TextExtractor:
             await self._fail(doc, "OCR produced no text")
             return
 
-        await self._record_usage(doc, result.usage, step="ocr")
+        await record_usage(self._mongo, doc.id, doc.org_id, result.usage, step="ocr")
         await self._record_text(doc, result.text)
 
     async def _set_status(self, doc: Document, status: DocumentStatus) -> None:
@@ -77,30 +84,9 @@ class TextExtractor:
             },
         )
 
-    async def _record_usage(self, doc: Document, usage: LLMUsage, *, step: str) -> None:
-        await self._update(
-            doc,
-            {
-                "$push": {
-                    "llm_usage": {
-                        "step": step,
-                        "model": usage.model,
-                        "prompt_tokens": usage.prompt_tokens,
-                        "completion_tokens": usage.completion_tokens,
-                        "latency_ms": usage.latency_ms,
-                        "cost": usage.cost,
-                    }
-                }
-            },
-        )
-
     async def _fail(self, doc: Document, reason: str) -> None:
-        await self._update(
-            doc,
-            {
-                "$set": {"status": DocumentStatus.failed.value},
-                "$push": {"audit": audit_entry("TextExtractionFailed", reason=reason)},
-            },
+        await record_failure(
+            self._mongo, doc.id, doc.org_id, action="TextExtractionFailed", reason=reason
         )
 
     async def _update(self, doc: Document, update: dict) -> None:

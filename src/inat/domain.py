@@ -1,4 +1,5 @@
 from enum import StrEnum
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -24,6 +25,24 @@ class DocumentType(BaseModel):
     name: str
     is_system: bool = False
     fields: list[DocField] = Field(default_factory=list)
+
+
+def document_type_payload(doc_type: DocumentType) -> dict[str, Any]:
+    return {
+        "code": doc_type.code,
+        "name": doc_type.name,
+        "isSystem": doc_type.is_system,
+        "fields": [
+            {
+                "field": f.field,
+                "type": f.type.value,
+                "label": f.label,
+                "description": f.description,
+                "required": f.required,
+            }
+            for f in doc_type.fields
+        ],
+    }
 
 
 SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [

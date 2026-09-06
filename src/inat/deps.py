@@ -10,6 +10,7 @@ from inat.config import Settings
 from inat.connectors import ConnectorService
 from inat.db import Mongo
 from inat.dispatch import DispatchService
+from inat.document_types import DocumentTypeService
 from inat.intake import IntakeService
 from inat.jobs import create_broker
 from inat.openrouter import OpenRouterLLM
@@ -64,6 +65,7 @@ class Container:
     understanding: UnderstandingService
     webhook: WebhookClient
     connectors: ConnectorService
+    document_types: DocumentTypeService
     dispatch: DispatchService
 
 
@@ -139,6 +141,7 @@ def build_container(
         ),
         webhook=webhook,
         connectors=connectors,
+        document_types=DocumentTypeService(mongo=mongo),
         dispatch=DispatchService(
             mongo=mongo,
             storage=storage,

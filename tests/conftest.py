@@ -31,6 +31,7 @@ def config(mongo_uri: str) -> Settings:
         mongo_db="inat_test",
         taskiq_broker="memory",
         dispatch_retry_base_seconds=0,
+        review_base_url="http://localhost:8000",
     )
 
 

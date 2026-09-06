@@ -64,3 +64,19 @@ async def submit(client, container, **overrides) -> Response:
 
 async def stored_document(container, resp: Response, *, org_id: str = "org-cdt") -> dict:
     return await container.mongo.documents(org_id).find_one({"_id": resp.json()["documentId"]})
+
+
+async def pending_review_document(
+    client, container, *, doc_type: str = "incoming_invoice"
+) -> Response:
+    classify_as(container, doc_type=doc_type)
+    resp = await submit(
+        client,
+        container,
+        data=text_pdf("INVOICE #2026-001 from ACME Corp"),
+        content_type="application/pdf",
+        filename="invoice.pdf",
+    )
+    assert resp.status_code == 202
+    await container.broker.wait_all()
+    return resp

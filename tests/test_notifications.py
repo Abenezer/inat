@@ -1,7 +1,7 @@
 from httpx import Response
 
 from inat.ports import AuthContext
-from tests.helpers import classify_as, stored_document, submit, text_pdf
+from tests.helpers import pending_review_document, stored_document
 
 ADMIN = AuthContext(auth_id="admin-1", org_id="org-cdt", roles=("admin",))
 
@@ -23,16 +23,7 @@ async def _get_settings(client) -> Response:
 
 
 async def _process_invoice(client, container) -> Response:
-    classify_as(container, doc_type="incoming_invoice")
-    resp = await submit(
-        client, container,
-        data=text_pdf("INVOICE #2026-001 from ACME Corp"),
-        content_type="application/pdf",
-        filename="invoice.pdf",
-    )
-    assert resp.status_code == 202
-    await container.broker.wait_all()
-    return resp
+    return await pending_review_document(client, container)
 
 
 async def test_settings_endpoint_sets_and_reads_notification_phone(client, container) -> None:

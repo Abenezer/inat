@@ -153,3 +153,14 @@ async def test_malformed_storage_config_raises_clear_error(s3_storage, container
         await s3_storage.put_object(
             org_id="org-cdt", object_key=KEY, data=b"x", content_type="text/plain"
         )
+
+
+async def test_large_body_survives_client_close(s3_storage) -> None:
+    data = os.urandom(1024 * 1024)
+    key = "2026/09/12345678-1234-5678-1234-567812345678/large.bin"
+
+    await s3_storage.put_object(
+        org_id="org-cdt", object_key=key, data=data, content_type="application/octet-stream"
+    )
+
+    assert await s3_storage.get_object(org_id="org-cdt", object_key=key) == data

@@ -90,6 +90,7 @@ class DispatchService:
                 failures.append({"connector": target.name, "error": error})
 
         if failures:
+            logger.warning("dispatch failed for %s: %s", doc.id, failures)
             await self._update(
                 doc,
                 {

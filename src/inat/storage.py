@@ -103,12 +103,12 @@ class S3Storage:
         return StorageRef(bucket=config.bucket, object_key=object_key)
 
     async def get_object(self, *, org_id: str, object_key: str) -> bytes:
-        _, response = await self._execute(
-            org_id,
-            "read",
-            lambda cfg, s3: s3.get_object(Bucket=cfg.bucket, Key=object_key),
-        )
-        return await response["Body"].read()
+        async def _read(cfg: StorageConfig, s3: Any) -> bytes:
+            response = await s3.get_object(Bucket=cfg.bucket, Key=object_key)
+            return await response["Body"].read()
+
+        _, data = await self._execute(org_id, "read", _read)
+        return data
 
     async def presign_get(self, *, org_id: str, object_key: str, expires_seconds: int = 900) -> str:
         _, url = await self._execute(

@@ -1,3 +1,4 @@
+import logging
 from io import BytesIO
 from uuid import UUID
 
@@ -13,6 +14,8 @@ from inat.documents import (
     record_usage,
 )
 from inat.ports import LLMClient, StorageClient
+
+logger = logging.getLogger(__name__)
 
 OCR_SYSTEM_PROMPT = (
     "Extract all text from this document image verbatim. "
@@ -85,6 +88,7 @@ class TextExtractor:
         )
 
     async def _fail(self, doc: Document, reason: str) -> None:
+        logger.warning("text extraction failed for %s: %s", doc.id, reason)
         await record_failure(
             self._mongo, doc.id, doc.org_id, action="TextExtractionFailed", reason=reason
         )

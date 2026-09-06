@@ -9,7 +9,7 @@ from httpx import ASGITransport, AsyncClient
 from inat.config import Settings
 from inat.deps import Container, build_container
 from inat.main import create_app
-from tests.fakes import FakeLLM, FakeNotifier, FakeSessionValidator, FakeStorage
+from tests.fakes import FakeLLM, FakeNotifier, FakeSessionValidator, FakeStorage, FakeWebhook
 
 
 @pytest.fixture(scope="session")
@@ -30,6 +30,7 @@ def config(mongo_uri: str) -> Settings:
         mongo_uri=mongo_uri,
         mongo_db="inat_test",
         taskiq_broker="memory",
+        dispatch_retry_base_seconds=0,
     )
 
 
@@ -41,6 +42,7 @@ async def container(config: Settings) -> AsyncGenerator[Container, None]:
         storage=FakeStorage(),
         notifier=FakeNotifier(),
         auth=FakeSessionValidator(),
+        webhook=FakeWebhook(),
     )
     await c.mongo.drop_all()
     yield c

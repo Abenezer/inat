@@ -1,4 +1,4 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -12,6 +12,16 @@ MEMBER = AuthContext(auth_id="user-1", org_id="org-cdt", roles=("member",))
 @pytest.fixture(autouse=True)
 def _member(container):
     container.auth.auth = MEMBER
+
+
+def _capture_dispatch(container) -> list[dict[str, str]]:
+    submitted: list[dict[str, str]] = []
+
+    async def _spy(document_id: UUID, org_id: str) -> None:
+        submitted.append({"documentId": str(document_id), "orgId": org_id})
+
+    container.dispatch.submit = _spy
+    return submitted
 
 
 async def test_view_pending_review_document(client, container) -> None:
@@ -49,11 +59,13 @@ async def test_unknown_document_returns_404(client) -> None:
 async def test_approve_sets_approved_with_actor(client, container) -> None:
     resp = await pending_review_document(client, container)
     doc_id = resp.json()["documentId"]
+    submitted = _capture_dispatch(container)
 
     result = await client.post(f"/review/{doc_id}/approve", headers=COOKIE)
 
     assert result.status_code == 200
     assert result.json() == {"documentId": doc_id, "status": "Approved"}
+    assert submitted == [{"documentId": doc_id, "orgId": "org-cdt"}]
     stored = await stored_document(container, resp)
     assert stored["status"] == "Approved"
     approved = [a for a in stored["audit"] if a["action"] == "Approved"]
@@ -90,10 +102,12 @@ async def test_any_member_can_approve(client, container) -> None:
     resp = await pending_review_document(client, container)
     doc_id = resp.json()["documentId"]
     container.auth.auth = AuthContext(auth_id="user-9", org_id="org-cdt", roles=("member",))
+    submitted = _capture_dispatch(container)
 
     result = await client.post(f"/review/{doc_id}/approve", headers=COOKIE)
 
     assert result.status_code == 200
+    assert submitted == [{"documentId": doc_id, "orgId": "org-cdt"}]
     stored = await stored_document(container, resp)
     assert stored["status"] == "Approved"
     approved = [a for a in stored["audit"] if a["action"] == "Approved"]

@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 from pydantic import BaseModel
 
@@ -68,3 +68,7 @@ class Notifier(Protocol):
 
 class SessionValidator(Protocol):
     async def validate(self, cookie: str) -> AuthContext | None: ...
+
+
+class WebhookClient(Protocol):
+    async def post(self, *, url: str, payload: dict[str, Any], api_key: str) -> None: ...

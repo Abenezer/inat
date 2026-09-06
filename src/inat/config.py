@@ -22,3 +22,5 @@ class Settings(BaseSettings):
     default_storage_bucket: str = "documents"
     max_file_size_bytes: int = 25 * 1024 * 1024
     review_base_url: str = "http://localhost:8000"
+    dispatch_max_attempts: int = 5
+    dispatch_retry_base_seconds: float = 60.0

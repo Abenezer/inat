@@ -3,6 +3,7 @@ from decimal import Decimal
 from types import UnionType
 from typing import Any, get_args, get_origin
 
+from httpx import ConnectError
 from pydantic import BaseModel, EmailStr
 
 from inat.ports import AuthContext, LLMResult, LLMUsage, StorageRef, StructuredResult
@@ -106,3 +107,16 @@ class FakeSessionValidator:
 
     async def validate(self, cookie: str) -> AuthContext | None:
         return self.auth
+
+
+class FakeWebhook:
+    def __init__(self) -> None:
+        self.posts: list[dict] = []
+        self.failures: dict[str, int] = {}
+
+    async def post(self, *, url: str, payload: dict, api_key: str) -> None:
+        self.posts.append({"url": url, "payload": payload, "api_key": api_key})
+        remaining = self.failures.get(url, 0)
+        if remaining > 0:
+            self.failures[url] = remaining - 1
+            raise ConnectError(f"webhook {url} unreachable")

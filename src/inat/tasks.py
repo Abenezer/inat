@@ -5,6 +5,7 @@ from taskiq import AsyncBroker, TaskiqDepends
 
 from inat.config import Settings
 from inat.db import Mongo
+from inat.dispatch import DispatchService
 from inat.extract import TextExtractor
 from inat.ports import LLMClient, Notifier, StorageClient
 from inat.settings import SettingsService
@@ -18,6 +19,7 @@ class PipelineServices(Protocol):
     llm: LLMClient
     notifier: Notifier
     settings: SettingsService
+    dispatch: DispatchService
 
 
 def register_tasks(broker: AsyncBroker, container: PipelineServices) -> None:
@@ -44,3 +46,12 @@ def register_tasks(broker: AsyncBroker, container: PipelineServices) -> None:
         ).run(document, org_id)
 
     broker.register_task(process_document, task_name="process_document")
+
+    async def dispatch_document(
+        document_id: str,
+        org_id: str,
+        services: Annotated[PipelineServices, TaskiqDepends(get_services)],
+    ) -> None:
+        await services.dispatch.run(UUID(document_id), org_id)
+
+    broker.register_task(dispatch_document, task_name="dispatch_document")

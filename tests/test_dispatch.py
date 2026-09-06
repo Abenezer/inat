@@ -1,0 +1,226 @@
+from uuid import uuid4
+
+import pytest
+
+from inat.ports import AuthContext
+from tests.helpers import pending_review_document, stored_document
+
+COOKIE = {"Cookie": "session=abc"}
+MEMBER = AuthContext(auth_id="user-1", org_id="org-cdt", roles=("member",))
+ADMIN = AuthContext(auth_id="admin-1", org_id="org-cdt", roles=("admin",))
+ERP_URL = "http://erp.example/hook"
+
+
+@pytest.fixture(autouse=True)
+def _member(container):
+    container.auth.auth = MEMBER
+
+
+async def _as_admin(container) -> None:
+    container.auth.auth = ADMIN
+
+
+async def _connector(
+    client,
+    *,
+    name: str = "erp",
+    url: str = ERP_URL,
+    api_key: str = "erp-key",
+    enabled: bool = True,
+    document_types: tuple[str, ...] = ("incoming_invoice",),
+) -> dict:
+    resp = await client.post(
+        "/v1/connectors",
+        json={
+            "name": name,
+            "url": url,
+            "apiKey": api_key,
+            "enabled": enabled,
+            "documentTypes": list(document_types),
+        },
+        headers=COOKIE,
+    )
+    assert resp.status_code == 201
+    return resp.json()
+
+
+async def _approve_and_drain(client, container, doc_id: str):
+    approved = await client.post(f"/review/{doc_id}/approve", headers=COOKIE)
+    assert approved.status_code == 200
+    await container.broker.wait_all()
+    return approved
+
+
+async def test_connectors_crud_admin_only(client, container) -> None:
+    listed = await client.get("/v1/connectors", headers=COOKIE)
+    assert listed.status_code == 403
+    created = await client.post(
+        "/v1/connectors", json={"name": "erp", "url": ERP_URL}, headers=COOKIE
+    )
+    assert created.status_code == 403
+    assert (await client.get("/v1/connectors")).status_code == 401
+
+    await _as_admin(container)
+    connector = await _connector(client)
+    assert connector["name"] == "erp"
+    assert connector["url"] == ERP_URL
+    assert connector["apiKey"] == "erp-key"
+    assert connector["enabled"] is True
+    assert connector["documentTypes"] == ["incoming_invoice"]
+
+    listed = await client.get("/v1/connectors", headers=COOKIE)
+    assert [c["name"] for c in listed.json()["connectors"]] == ["erp"]
+
+    updated = await client.put(
+        f"/v1/connectors/{connector['id']}",
+        json={"enabled": False, "name": "erp-legacy"},
+        headers=COOKIE,
+    )
+    assert updated.status_code == 200
+    assert updated.json()["enabled"] is False
+    assert updated.json()["name"] == "erp-legacy"
+    assert updated.json()["apiKey"] == "erp-key"
+
+    missing = await client.put(
+        f"/v1/connectors/{uuid4()}", json={"enabled": False}, headers=COOKIE
+    )
+    assert missing.status_code == 404
+
+    bad_url = await client.post(
+        "/v1/connectors", json={"name": "bad", "url": "ftp://x"}, headers=COOKIE
+    )
+    assert bad_url.status_code == 422
+
+
+async def test_approval_fans_out_to_matching_enabled_connectors(client, container) -> None:
+    await _as_admin(container)
+    await _connector(client)
+    await _connector(
+        client, name="crm", url="http://crm.example/hook", document_types=("contract",)
+    )
+    await _connector(
+        client, name="off", url="http://off.example/hook", enabled=False
+    )
+
+    resp = await pending_review_document(client, container)
+    doc_id = resp.json()["documentId"]
+    await _approve_and_drain(client, container, doc_id)
+
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "Completed"
+    assert [p["url"] for p in container.webhook.posts] == [ERP_URL]
+    post = container.webhook.posts[0]
+    assert post["api_key"] == "erp-key"
+    payload = post["payload"]
+    assert payload["documentId"] == doc_id
+    assert payload["documentType"] == "incoming_invoice"
+    assert payload["metadata"]["supplierName"] == "fake-value"
+    assert payload["summary"] == "fake-llm-response"
+    assert "INVOICE #2026-001" in payload["extractedText"]
+    assert payload["submittedBy"] == "+15550001"
+    assert payload["orgId"] == "org-cdt"
+    assert payload["fileUrl"].startswith("https://storage.example/")
+    assert stored["dispatch_results"] == [
+        {"connector": "erp", "status": "delivered", "attempts": 1}
+    ]
+    actions = [a["action"] for a in stored["audit"]]
+    assert "DispatchStarted" in actions
+    assert "DispatchSucceeded" in actions
+
+
+async def test_failing_target_retried_then_completed(client, container) -> None:
+    await _as_admin(container)
+    await _connector(client)
+    container.webhook.failures[ERP_URL] = 2
+
+    resp = await pending_review_document(client, container)
+    doc_id = resp.json()["documentId"]
+    await _approve_and_drain(client, container, doc_id)
+
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "Completed"
+    assert len(container.webhook.posts) == 3
+    assert stored["dispatch_results"] == [
+        {"connector": "erp", "status": "delivered", "attempts": 3}
+    ]
+
+
+async def test_exhausted_retries_fail_dispatch_notify_and_audit(client, container) -> None:
+    await _as_admin(container)
+    await _connector(client)
+    await container.settings.update("org-cdt", "+TENANT-branch")
+    container.webhook.failures[ERP_URL] = 99
+
+    resp = await pending_review_document(client, container)
+    doc_id = resp.json()["documentId"]
+    await _approve_and_drain(client, container, doc_id)
+
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "DispatchFailed"
+    assert len(container.webhook.posts) == 5
+    assert stored["dispatch_results"][0]["status"] == "failed"
+    assert stored["dispatch_results"][0]["attempts"] == 5
+    actions = [a["action"] for a in stored["audit"]]
+    assert "DispatchStarted" in actions
+    assert "DispatchFailed" in actions
+    assert "DispatchSucceeded" not in actions
+
+    assert len(container.notifier.messages) == 2
+    message = container.notifier.messages[-1]
+    assert message["recipient"] == "+TENANT-branch"
+    assert "dispatch failed" in message["content"]
+
+
+async def test_retry_dispatch_reenters_job(client, container) -> None:
+    await _as_admin(container)
+    await _connector(client)
+    container.webhook.failures[ERP_URL] = 99
+
+    resp = await pending_review_document(client, container)
+    doc_id = resp.json()["documentId"]
+    await _approve_and_drain(client, container, doc_id)
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "DispatchFailed"
+
+    container.webhook.failures[ERP_URL] = 0
+    retried = await client.post(f"/review/{doc_id}/retry-dispatch", headers=COOKIE)
+    assert retried.status_code == 200
+    assert retried.json() == {"documentId": doc_id, "status": "Dispatching"}
+    await container.broker.wait_all()
+
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "Completed"
+
+
+async def test_retry_dispatch_only_from_failed(client, container) -> None:
+    resp = await pending_review_document(client, container)
+    doc_id = resp.json()["documentId"]
+
+    assert (
+        await client.post(f"/review/{doc_id}/retry-dispatch", headers=COOKIE)
+    ).status_code == 409
+    assert (await client.post(f"/review/{doc_id}/retry-dispatch")).status_code == 401
+
+
+async def test_dispatch_success_notifies_phone(client, container) -> None:
+    await _as_admin(container)
+    await _connector(client)
+    await container.settings.update("org-cdt", "+TENANT-branch")
+
+    resp = await pending_review_document(client, container)
+    await _approve_and_drain(client, container, resp.json()["documentId"])
+
+    assert len(container.notifier.messages) == 2
+    message = container.notifier.messages[-1]
+    assert message["recipient"] == "+TENANT-branch"
+    assert "dispatched successfully" in message["content"]
+
+
+async def test_approve_without_connectors_completes(client, container) -> None:
+    resp = await pending_review_document(client, container)
+    await _approve_and_drain(client, container, resp.json()["documentId"])
+
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "Completed"
+    assert stored["dispatch_results"] == []
+    assert container.webhook.posts == []

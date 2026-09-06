@@ -7,7 +7,9 @@ from taskiq import AsyncBroker
 
 from inat.catch import CatchNotifier
 from inat.config import Settings
+from inat.connectors import ConnectorService
 from inat.db import Mongo
+from inat.dispatch import DispatchService
 from inat.intake import IntakeService
 from inat.jobs import create_broker
 from inat.openrouter import OpenRouterLLM
@@ -19,12 +21,14 @@ from inat.ports import (
     SessionValidator,
     StorageClient,
     StructuredResult,
+    WebhookClient,
 )
 from inat.settings import SettingsService
 from inat.storage import S3Storage, SettingsStorageResolver, StorageConfig
 from inat.tasks import register_tasks
 from inat.tenancy import TenancyService
 from inat.understanding import UnderstandingService
+from inat.webhook import HttpxWebhookClient
 
 
 class LLMStub:
@@ -58,6 +62,9 @@ class Container:
     intake: IntakeService
     settings: SettingsService
     understanding: UnderstandingService
+    webhook: WebhookClient
+    connectors: ConnectorService
+    dispatch: DispatchService
 
 
 def get_container(request: Request) -> Container:
@@ -89,6 +96,7 @@ def build_container(
     storage: StorageClient | None = None,
     notifier: Notifier | None = None,
     auth: SessionValidator | None = None,
+    webhook: WebhookClient | None = None,
 ) -> Container:
     mongo = Mongo(config.mongo_uri, config.mongo_db)
     platform_storage = StorageConfig(
@@ -107,6 +115,8 @@ def build_container(
     broker = create_broker(config)
     tenancy = TenancyService(mongo)
     settings = SettingsService(mongo=mongo)
+    connectors = ConnectorService(mongo=mongo)
+    webhook = webhook or HttpxWebhookClient()
     container = Container(
         config=config,
         mongo=mongo,
@@ -126,6 +136,19 @@ def build_container(
             notifier=notifier,
             settings=settings,
             review_base_url=config.review_base_url,
+        ),
+        webhook=webhook,
+        connectors=connectors,
+        dispatch=DispatchService(
+            mongo=mongo,
+            storage=storage,
+            webhook=webhook,
+            notifier=notifier,
+            settings=settings,
+            connectors=connectors,
+            broker=broker,
+            max_attempts=config.dispatch_max_attempts,
+            retry_base_seconds=config.dispatch_retry_base_seconds,
         ),
     )
     register_tasks(broker, container)

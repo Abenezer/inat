@@ -51,6 +51,7 @@ async def approve_document(
     doc = await _load(container, auth, document_id)
     _require_pending_review(doc)
     await _transition(container, auth, doc, DocumentStatus.approved, "Approved")
+    await container.dispatch.submit(doc.id, auth.org_id)
     return {"documentId": str(doc.id), "status": DocumentStatus.approved.value}
 
 
@@ -64,6 +65,25 @@ async def reject_document(
     _require_pending_review(doc)
     await _transition(container, auth, doc, DocumentStatus.rejected, "Rejected")
     return {"documentId": str(doc.id), "status": DocumentStatus.rejected.value}
+
+
+@router.post("/{document_id}/retry-dispatch")
+async def retry_dispatch(
+    document_id: UUID,
+    auth: Annotated[AuthContext, Depends(get_auth_context)],
+    container: Annotated[Container, Depends(get_container)],
+) -> dict[str, str]:
+    doc = await _load(container, auth, document_id)
+    if doc.status != DocumentStatus.dispatch_failed:
+        raise HTTPException(status_code=409, detail="only a failed dispatch can be retried")
+    result = await container.mongo.documents(auth.org_id).update_one(
+        {"_id": str(doc.id), "status": DocumentStatus.dispatch_failed.value},
+        {"$set": {"status": DocumentStatus.dispatching.value}},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=409, detail="dispatch was already retried")
+    await container.dispatch.submit(doc.id, auth.org_id)
+    return {"documentId": str(doc.id), "status": DocumentStatus.dispatching.value}
 
 
 async def _load(container: Container, auth: AuthContext, document_id: UUID) -> Document:

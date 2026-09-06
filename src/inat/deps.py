@@ -28,6 +28,7 @@ from inat.settings import SettingsService
 from inat.storage import S3Storage, SettingsStorageResolver, StorageConfig
 from inat.tasks import register_tasks
 from inat.tenancy import TenancyService
+from inat.truauth import TruAuthSessionValidator
 from inat.understanding import UnderstandingService
 from inat.webhook import HttpxWebhookClient
 
@@ -43,11 +44,6 @@ class LLMStub:
         self, *, system: str, user: str, response_model: type[T]
     ) -> StructuredResult[T]:
         raise NotImplementedError("OpenRouter adapter requires an API key")
-
-
-class SessionValidatorStub:
-    async def validate(self, cookie: str) -> AuthContext | None:
-        raise NotImplementedError("Auth adapter arrives with the review ticket")
 
 
 @dataclass
@@ -126,7 +122,7 @@ def build_container(
         llm=llm,
         storage=storage,
         notifier=notifier,
-        auth=auth or SessionValidatorStub(),
+        auth=auth or TruAuthSessionValidator(mongo=mongo, base_url=config.auth_api_url),
         broker=broker,
         intake=IntakeService(
             mongo=mongo, tenancy=tenancy, storage=storage, broker=broker

@@ -1,15 +1,16 @@
+# Host ports 27019/6380 are used because 27017/27018/6379 are taken by other services.
 services:
   mongo:
     image: mongo:8
     ports:
-      - "27017:27017"
+      - "27019:27017"
     volumes:
       - mongo_data:/data/db
 
   redis:
     image: redis:7
     ports:
-      - "6379:6379"
+      - "6380:6379"
 
   rustfs_perms:
     image: alpine

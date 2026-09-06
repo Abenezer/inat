@@ -42,6 +42,17 @@ async def get_review(
     return _payload(doc, file_url)
 
 
+@router.get("/{document_id}/audit")
+async def get_audit_trail(
+    document_id: UUID,
+    auth: Annotated[AuthContext, Depends(get_auth_context)],
+    container: Annotated[Container, Depends(get_container)],
+) -> dict[str, Any]:
+    doc = await _load(container, auth, document_id)
+    trail = sorted(doc.audit, key=lambda event: event.get("time", ""))
+    return {"documentId": str(doc.id), "audit": trail}
+
+
 @router.post("/{document_id}/approve")
 async def approve_document(
     document_id: UUID,

@@ -36,6 +36,7 @@ class Document(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
     summary: str = ""
     confidence: float | None = None
+    human_corrected: bool = False
     llm_usage: list[dict[str, Any]] = Field(default_factory=list)
     audit: list[dict[str, Any]] = Field(default_factory=list)
 

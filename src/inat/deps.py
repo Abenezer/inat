@@ -24,6 +24,7 @@ from inat.settings import SettingsService
 from inat.storage import S3Storage, SettingsStorageResolver, StorageConfig
 from inat.tasks import register_tasks
 from inat.tenancy import TenancyService
+from inat.understanding import UnderstandingService
 
 
 class LLMStub:
@@ -56,6 +57,7 @@ class Container:
     broker: AsyncBroker
     intake: IntakeService
     settings: SettingsService
+    understanding: UnderstandingService
 
 
 def get_container(request: Request) -> Container:
@@ -98,22 +100,33 @@ def build_container(
         path_style=True,
     )
     storage = storage or S3Storage(SettingsStorageResolver(mongo, platform_storage))
+    llm = llm or _default_llm(config)
+    notifier = notifier or CatchNotifier(
+        base_url=config.catch_api_url, api_key=config.catch_api_key
+    )
     broker = create_broker(config)
     tenancy = TenancyService(mongo)
+    settings = SettingsService(mongo=mongo)
     container = Container(
         config=config,
         mongo=mongo,
         tenancy=tenancy,
-        llm=llm or _default_llm(config),
+        llm=llm,
         storage=storage,
-        notifier=notifier
-        or CatchNotifier(base_url=config.catch_api_url, api_key=config.catch_api_key),
+        notifier=notifier,
         auth=auth or SessionValidatorStub(),
         broker=broker,
         intake=IntakeService(
             mongo=mongo, tenancy=tenancy, storage=storage, broker=broker
         ),
-        settings=SettingsService(mongo=mongo),
+        settings=settings,
+        understanding=UnderstandingService(
+            mongo=mongo,
+            llm=llm,
+            notifier=notifier,
+            settings=settings,
+            review_base_url=config.review_base_url,
+        ),
     )
     register_tasks(broker, container)
     return container

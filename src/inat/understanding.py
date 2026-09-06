@@ -72,8 +72,8 @@ class UnderstandingService:
 
         try:
             classification = await self._classify(doc, org_id)
-            metadata = await self._extract_metadata(doc, org_id, classification.document_type)
-            summary = await self._summarize(doc, classification.document_type, metadata)
+            metadata = await self.extract_metadata(doc, classification.document_type)
+            summary = await self.generate_summary(doc, classification.document_type, metadata)
         except Exception as exc:
             await record_failure(
                 self._mongo, doc.id, doc.org_id, action="UnderstandingFailed", reason=str(exc)
@@ -105,9 +105,7 @@ class UnderstandingService:
             document_type=DocumentType(**selected), confidence=result.data.confidence
         )
 
-    async def _extract_metadata(
-        self, doc: Document, org_id: str, doc_type: DocumentType
-    ) -> dict:
+    async def extract_metadata(self, doc: Document, doc_type: DocumentType) -> dict:
         model = compile_document_type(doc_type)
         result = await self._llm.extract(
             system=METADATA_SYSTEM,
@@ -121,7 +119,9 @@ class UnderstandingService:
         await push_audit(self._mongo, doc.id, doc.org_id, "MetadataExtracted")
         return result.data.model_dump(mode="json")
 
-    async def _summarize(self, doc: Document, doc_type: DocumentType, metadata: dict) -> str:
+    async def generate_summary(
+        self, doc: Document, doc_type: DocumentType, metadata: dict
+    ) -> str:
         result = await self._llm.complete(
             system=SUMMARY_SYSTEM,
             user=(

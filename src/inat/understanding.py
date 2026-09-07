@@ -75,7 +75,7 @@ class UnderstandingService:
             metadata = await self.extract_metadata(doc, classification.document_type)
             summary = await self.generate_summary(doc, classification.document_type, metadata)
         except Exception as exc:
-            logger.warning("understanding failed for %s: %s", doc.id, exc)
+            logger.warning("understanding failed for %s: %s", doc.id, str(exc)[-500:])
             await record_failure(
                 self._mongo, doc.id, doc.org_id, action="UnderstandingFailed", reason=str(exc)
             )

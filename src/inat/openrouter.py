@@ -65,7 +65,7 @@ class OpenRouterLLM:
                 {"role": "user", "content": user},
             ],
             response_model=response_model,
-            max_retries=0,
+            max_retries=2,
         )
         return StructuredResult(data=data, usage=_usage(completion, started))
 

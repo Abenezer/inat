@@ -75,3 +75,29 @@ async def test_summary_is_prose(client, container) -> None:
     stored = await stored_document(container, resp)
     assert isinstance(stored["summary"], str)
     assert len(stored["summary"].strip()) > 0
+
+
+async def test_partial_metadata_reaches_pending_review_with_gaps_flagged(
+    client, container
+) -> None:
+    classify_as(container, doc_type="incoming_invoice")
+    container.llm.partial_payload = {
+        "supplierName": "Barkot M Trading PLC",
+        "invoiceNumber": None,
+        "date": "2026-09-05",
+        "amount": "25875",
+    }
+    resp = await _process_text_pdf(client, container)
+
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "PendingReview"
+    assert stored["document_type"] == "incoming_invoice"
+    assert stored["metadata"]["supplierName"] == "Barkot M Trading PLC"
+    assert stored["metadata"]["invoiceNumber"] is None
+    assert stored["summary"] == container.llm.response
+
+    actions = [a["action"] for a in stored["audit"]]
+    assert "MetadataPartial" in actions
+    assert "UnderstandingFailed" not in actions
+    partial = next(a for a in stored["audit"] if a["action"] == "MetadataPartial")
+    assert partial["missingFields"] == ["invoiceNumber"]

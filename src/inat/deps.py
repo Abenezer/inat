@@ -41,7 +41,7 @@ class LLMStub:
         raise NotImplementedError("OpenRouter adapter requires an API key")
 
     async def extract[T: BaseModel](
-        self, *, system: str, user: str, response_model: type[T]
+        self, *, system: str, user: str, response_model: type[T], allow_partial: bool = False
     ) -> StructuredResult[T]:
         raise NotImplementedError("OpenRouter adapter requires an API key")
 

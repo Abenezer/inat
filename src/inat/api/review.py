@@ -15,6 +15,7 @@ from inat.documents import (
 from inat.domain import DocumentType
 from inat.ports import AuthContext
 from inat.schemas import compile_document_type
+from inat.understanding import missing_required
 
 router = APIRouter(prefix="/review")
 
@@ -61,6 +62,13 @@ async def approve_document(
 ) -> dict[str, str]:
     doc = await _load(container, auth, document_id)
     _require_pending_review(doc)
+    doc_type = await _load_type(container, auth, doc.document_type)
+    missing = missing_required(doc_type, doc.metadata)
+    if missing:
+        raise HTTPException(
+            status_code=409,
+            detail=f"metadata is incomplete, missing required fields: {', '.join(missing)}",
+        )
     await _transition(container, auth, doc, DocumentStatus.approved, "Approved")
     await container.dispatch.submit(doc.id, auth.org_id)
     return {"documentId": str(doc.id), "status": DocumentStatus.approved.value}

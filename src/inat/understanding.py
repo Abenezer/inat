@@ -72,7 +72,9 @@ class UnderstandingService:
 
         try:
             classification = await self._classify(doc, org_id)
-            metadata = await self.extract_metadata(doc, classification.document_type)
+            metadata, missing = await self._extract_intake_metadata(
+                doc, classification.document_type
+            )
             summary = await self.generate_summary(doc, classification.document_type, metadata)
         except Exception as exc:
             logger.warning("understanding failed for %s: %s", doc.id, str(exc)[-500:])
@@ -82,6 +84,11 @@ class UnderstandingService:
             return
 
         await self._finalize(doc, classification, metadata, summary)
+        if missing:
+            logger.warning("partial metadata for %s: missing %s", doc.id, missing)
+            await push_audit(
+                self._mongo, doc.id, doc.org_id, "MetadataPartial", missingFields=missing
+            )
         await self._request_review(doc, classification, metadata, summary)
 
     async def _classify(self, doc: Document, org_id: str) -> ClassificationResult:
@@ -119,6 +126,26 @@ class UnderstandingService:
         await record_usage(self._mongo, doc.id, doc.org_id, result.usage, step="metadata")
         await push_audit(self._mongo, doc.id, doc.org_id, "MetadataExtracted")
         return result.data.model_dump(mode="json")
+
+    async def _extract_intake_metadata(
+        self, doc: Document, doc_type: DocumentType
+    ) -> tuple[dict, list[str]]:
+        model = compile_document_type(doc_type)
+        result = await self._llm.extract(
+            system=METADATA_SYSTEM,
+            user=(
+                f"Document type: {doc_type.name}\n"
+                f"Document text:\n{doc.extracted_text}\n\nExtract the fields."
+            ),
+            response_model=model,
+            allow_partial=True,
+        )
+        await record_usage(self._mongo, doc.id, doc.org_id, result.usage, step="metadata")
+        metadata = result.data.model_dump(mode="json")
+        if not result.partial:
+            await push_audit(self._mongo, doc.id, doc.org_id, "MetadataExtracted")
+            return metadata, []
+        return metadata, missing_required(doc_type, metadata)
 
     async def generate_summary(
         self, doc: Document, doc_type: DocumentType, metadata: dict
@@ -171,6 +198,18 @@ class UnderstandingService:
             )
         except HTTPError as exc:
             logger.warning("review notification failed for %s: %s", doc.id, exc)
+
+
+def missing_required(doc_type: DocumentType, metadata: dict) -> list[str]:
+    return [
+        field.field
+        for field in doc_type.fields
+        if field.required and _is_blank(metadata.get(field.field))
+    ]
+
+
+def _is_blank(value: object) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip())
 
 
 def _review_card(

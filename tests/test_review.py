@@ -123,3 +123,38 @@ async def test_approve_rejects_non_pending_document(client, container) -> None:
 
     assert (await client.post(f"/review/{doc_id}/approve", headers=COOKIE)).status_code == 409
     assert (await client.post(f"/review/{doc_id}/reject", headers=COOKIE)).status_code == 409
+
+
+async def test_approve_blocked_when_required_metadata_missing(client, container) -> None:
+    resp = await pending_review_document(client, container)
+    doc_id = resp.json()["documentId"]
+    await container.mongo.documents("org-cdt").update_one(
+        {"_id": doc_id}, {"$set": {"metadata.invoiceNumber": None}}
+    )
+
+    result = await client.post(f"/review/{doc_id}/approve", headers=COOKIE)
+
+    assert result.status_code == 409
+    assert "invoiceNumber" in result.json()["detail"]
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "PendingReview"
+
+
+async def test_correct_then_approve_completes_partial_document(client, container) -> None:
+    resp = await pending_review_document(client, container)
+    doc_id = resp.json()["documentId"]
+    await container.mongo.documents("org-cdt").update_one(
+        {"_id": doc_id}, {"$set": {"metadata.invoiceNumber": None}}
+    )
+
+    corrected = await client.post(
+        f"/review/{doc_id}/correct",
+        headers=COOKIE,
+        json={"fields": {"invoiceNumber": "DRAFT-001"}},
+    )
+    assert corrected.status_code == 200
+
+    result = await client.post(f"/review/{doc_id}/approve", headers=COOKIE)
+
+    assert result.status_code == 200
+    assert result.json()["status"] == "Approved"

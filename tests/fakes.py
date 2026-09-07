@@ -15,10 +15,12 @@ class FakeLLM:
         response: str = "fake-llm-response",
         ocr_text: str | None = None,
         structured: dict[type[BaseModel], dict] | None = None,
+        partial_payload: dict | None = None,
     ) -> None:
         self.response = response
         self.ocr_text = ocr_text if ocr_text is not None else response
         self.structured = structured or {}
+        self.partial_payload = partial_payload
         self.calls: list[tuple[str, str]] = []
         self.ocr_calls: list[tuple[str, str]] = []
         self.extract_calls: list[tuple[str, str]] = []
@@ -32,9 +34,18 @@ class FakeLLM:
         return LLMResult(text=self.ocr_text, usage=LLMUsage(model="fake-model"))
 
     async def extract[T: BaseModel](
-        self, *, system: str, user: str, response_model: type[T]
+        self, *, system: str, user: str, response_model: type[T], allow_partial: bool = False
     ) -> StructuredResult[T]:
         self.extract_calls.append((system, user))
+        if allow_partial and self.partial_payload is not None:
+            raw = {
+                key: self.partial_payload.get(key)
+                for key in response_model.model_fields
+            }
+            data = response_model.model_construct(**raw)
+            return StructuredResult(
+                data=data, usage=LLMUsage(model="fake-model"), partial=True
+            )
         if response_model in self.structured:
             data = response_model.model_validate(self.structured[response_model])
         else:

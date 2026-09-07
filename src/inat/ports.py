@@ -36,6 +36,7 @@ class LLMResult:
 class StructuredResult[T]:
     data: T
     usage: LLMUsage
+    partial: bool = False
 
 
 class LLMClient(Protocol):
@@ -44,7 +45,7 @@ class LLMClient(Protocol):
     async def ocr(self, *, system: str, data: bytes, content_type: str) -> LLMResult: ...
 
     async def extract[T: BaseModel](
-        self, *, system: str, user: str, response_model: type[T]
+        self, *, system: str, user: str, response_model: type[T], allow_partial: bool = False
     ) -> StructuredResult[T]: ...
 
 

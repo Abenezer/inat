@@ -66,10 +66,12 @@ async def record_usage(
 
 
 async def push_audit(
-    mongo: Mongo, document_id: UUID, org_id: str, action: str, *, actor: str = "system"
+    mongo: Mongo, document_id: UUID, org_id: str, action: str, *, actor: str = "system",
+    **detail: Any,
 ) -> None:
     await mongo.documents(org_id).update_one(
-        {"_id": str(document_id)}, {"$push": {"audit": audit_entry(action, actor=actor)}}
+        {"_id": str(document_id)},
+        {"$push": {"audit": audit_entry(action, actor=actor, **detail)}},
     )
 
 

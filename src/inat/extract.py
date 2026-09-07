@@ -49,7 +49,8 @@ class TextExtractor:
             file_data = await self._storage.get_object(
                 org_id=org_id, object_key=doc.file_ref["objectKey"]
             )
-            text = _extract_pdf_text(file_data) if _is_pdf(file_data, doc.content_type) else ""
+            kind, mime = _detect_kind(file_data, doc.content_type)
+            text = _extract_pdf_text(file_data) if kind == "pdf" else ""
         except Exception as exc:
             await self._fail(doc, str(exc))
             return
@@ -62,7 +63,7 @@ class TextExtractor:
             result = await self._llm.ocr(
                 system=OCR_SYSTEM_PROMPT,
                 data=file_data,
-                content_type=doc.content_type,
+                content_type=mime,
             )
         except Exception as exc:
             await self._fail(doc, str(exc))
@@ -97,10 +98,25 @@ class TextExtractor:
         await self._mongo.documents(doc.org_id).update_one({"_id": str(doc.id)}, update)
 
 
-def _is_pdf(data: bytes, content_type: str) -> bool:
+_IMAGE_MAGIC: tuple[tuple[bytes, str], ...] = (
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"II*\x00", "image/tiff"),
+    (b"MM\x00*", "image/tiff"),
+)
+
+
+def _detect_kind(data: bytes, content_type: str) -> tuple[str, str]:
+    if data.startswith(b"%PDF-"):
+        return "pdf", "application/pdf"
+    for magic, mime in _IMAGE_MAGIC:
+        if data.startswith(magic):
+            return "image", mime
     if content_type == "application/pdf":
-        return True
-    return data.startswith(b"%PDF-")
+        return "pdf", content_type
+    if content_type in ("image/jpeg", "image/png", "image/tiff"):
+        return "image", content_type
+    return "unknown", content_type
 
 
 def _extract_pdf_text(data: bytes) -> str:

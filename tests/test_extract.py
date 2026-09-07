@@ -45,6 +45,24 @@ async def test_image_uses_ocr_through_llm_seam(client, container) -> None:
     assert stored["llm_usage"][0]["model"] == "fake-model"
 
 
+async def test_mislabeled_image_sniffs_bytes_and_uses_ocr(client, container) -> None:
+    classify_as(container, doc_type="incoming_invoice")
+    resp = await submit(
+        client, container,
+        data=b"\xff\xd8\xff\xe0 fake-jpeg-bytes",
+        content_type="application/pdf",
+        filename="scan.jpg",
+    )
+    assert resp.status_code == 202
+    await container.broker.wait_all()
+
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "PendingReview"
+    assert stored["extracted_text"] == container.llm.ocr_text
+    assert len(container.llm.ocr_calls) == 1
+    assert container.llm.ocr_calls[0][1] == "image/jpeg"
+
+
 async def test_textless_pdf_falls_back_to_ocr(client, container) -> None:
     resp = await submit(
         client, container,

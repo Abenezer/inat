@@ -38,15 +38,24 @@ class TenancyService:
                 {"org_id": org_id, "tenant_db": tenant_db_name(org_id), "created_at": _now()}
             )
         except DuplicateKeyError:
-            return
-        await tenant_db["document_types"].insert_many(
-            [t.model_dump(mode="json") for t in SYSTEM_DOCUMENT_TYPES]
-        )
-        await tenant_db["settings"].update_one(
-            {"_id": "tenant"},
-            {"$setOnInsert": {"org_id": org_id, "created_at": _now()}},
-            upsert=True,
-        )
+            pass
+        else:
+            await tenant_db["document_types"].insert_many(
+                [t.model_dump(mode="json") for t in SYSTEM_DOCUMENT_TYPES]
+            )
+            await tenant_db["settings"].update_one(
+                {"_id": "tenant"},
+                {"$setOnInsert": {"org_id": org_id, "created_at": _now()}},
+                upsert=True,
+            )
+
+        # Keep system document types in sync so schema changes reach already-provisioned tenants.
+        for doc_type in SYSTEM_DOCUMENT_TYPES:
+            await tenant_db["document_types"].update_one(
+                {"code": doc_type.code, "is_system": True},
+                {"$set": doc_type.model_dump(mode="json")},
+                upsert=True,
+            )
 
     async def next_document_id(self, org_id: str) -> str:
         year = datetime.now(UTC).year

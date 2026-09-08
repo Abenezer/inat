@@ -128,6 +128,27 @@ async def test_approval_fans_out_to_matching_enabled_connectors(client, containe
     assert "DispatchSucceeded" in actions
 
 
+async def test_outgoing_invoice_dispatch_includes_line_items(client, container) -> None:
+    await _as_admin(container)
+    await _connector(client, document_types=("outgoing_invoice",))
+
+    resp = await pending_review_document(client, container, doc_type="outgoing_invoice")
+    doc_id = resp.json()["documentId"]
+    await _approve_and_drain(client, container, doc_id)
+
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "Completed"
+    post = container.webhook.posts[0]
+    assert post["payload"]["documentType"] == "outgoing_invoice"
+    metadata = post["payload"]["metadata"]
+    assert metadata["customerName"] == "fake-value"
+    assert metadata["customerTin"] == "1111111111"
+    assert metadata["amount"] == "1.00"
+    assert "lineItems" in metadata
+    assert metadata["lineItems"][0]["description"] == "fake-value"
+    assert metadata["lineItems"][0]["quantity"] == "1.00"
+
+
 async def test_failing_target_retried_then_completed(client, container) -> None:
     await _as_admin(container)
     await _connector(client)

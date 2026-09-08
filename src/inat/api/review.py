@@ -240,5 +240,6 @@ def _payload(doc: Document, file_url: str | None) -> dict[str, Any]:
         "summary": doc.summary,
         "confidence": doc.confidence,
         "submittedBy": doc.submitted_by,
+        "contentType": doc.content_type,
         "fileUrl": file_url,
     }

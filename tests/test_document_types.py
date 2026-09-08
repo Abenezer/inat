@@ -85,6 +85,40 @@ async def test_admin_creates_custom_type(client, container) -> None:
     assert len(listed.json()["documentTypes"]) == 8
 
 
+async def test_custom_type_field_description_and_pattern_round_trip(client, container) -> None:
+    await _as_admin(container)
+
+    created = await client.post(
+        "/v1/document-types",
+        json={
+            "name": "TIN Note",
+            "code": "tin_note",
+            "fields": [
+                {
+                    "field": "tin",
+                    "type": "string",
+                    "label": "TIN",
+                    "description": "exactly 10 digits",
+                    "pattern": r"^\d{10}$",
+                }
+            ],
+        },
+        headers=COOKIE,
+    )
+
+    assert created.status_code == 201
+    field = created.json()["fields"][0]
+    assert field["description"] == "exactly 10 digits"
+    assert field["pattern"] == r"^\d{10}$"
+
+    listed = await client.get("/v1/document-types", headers=COOKIE)
+    field = next(t for t in listed.json()["documentTypes"] if t["code"] == "tin_note")[
+        "fields"
+    ][0]
+    assert field["description"] == "exactly 10 digits"
+    assert field["pattern"] == r"^\d{10}$"
+
+
 async def test_duplicate_code_rejected(client, container) -> None:
     await _as_admin(container)
     first = await client.post("/v1/document-types", json=DELIVERY_NOTE, headers=COOKIE)

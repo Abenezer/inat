@@ -22,6 +22,40 @@ async def test_provisioning_is_idempotent(container) -> None:
     assert await tenant["document_types"].count_documents({}) == 7
 
 
+async def test_provisioning_refreshes_system_types_for_existing_tenants(container) -> None:
+    from inat.domain import SYSTEM_DOCUMENT_TYPES
+
+    service = container.tenancy
+    await service.provision("org-cdt")
+    tenant = service.tenant_db("org-cdt")
+
+    current = await tenant["document_types"].find_one({"code": "outgoing_invoice"})
+    assert {f["field"] for f in current["fields"]} == {
+        "customerName",
+        "customerTin",
+        "invoiceNumber",
+        "date",
+        "amount",
+        "lineItems",
+    }
+
+    await tenant["document_types"].update_one(
+        {"code": "outgoing_invoice"},
+        {
+            "$set": {
+                "fields": [
+                    f for f in current["fields"] if f["field"] in ("customerName", "amount")
+                ]
+            }
+        },
+    )
+
+    await service.provision("org-cdt")
+    refreshed = await tenant["document_types"].find_one({"code": "outgoing_invoice"})
+    outgoing = next(t for t in SYSTEM_DOCUMENT_TYPES if t.code == "outgoing_invoice")
+    assert {f["field"] for f in refreshed["fields"]} == {f.field for f in outgoing.fields}
+
+
 async def test_system_tenants_collection_records_provisioning(container) -> None:
     service = container.tenancy
 

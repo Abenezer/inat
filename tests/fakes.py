@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from decimal import Decimal
 from types import UnionType
@@ -5,6 +6,7 @@ from typing import Any, get_args, get_origin
 
 from httpx import ConnectError
 from pydantic import BaseModel, EmailStr
+from pydantic.fields import FieldInfo
 
 from inat.ports import AuthContext, LLMResult, LLMUsage, StorageRef, StructuredResult
 
@@ -56,15 +58,18 @@ class FakeLLM:
 def _fake_values(model: type[BaseModel]) -> dict[str, Any]:
     values: dict[str, Any] = {}
     for name, field in model.model_fields.items():
-        values[name] = _fake_value(field.annotation)
+        values[name] = _fake_value(field.annotation, field)
     return values
 
 
-def _fake_value(annotation: Any) -> Any:
+def _fake_value(annotation: Any, field: FieldInfo | None = None) -> Any:
     if get_origin(annotation) is UnionType:
         args = get_args(annotation)
         annotation = next(a for a in args if a is not type(None))
     if annotation is str:
+        pattern = _field_pattern(field)
+        if pattern:
+            return _match_pattern(pattern)
         return "fake-value"
     if annotation is int:
         return 1
@@ -76,7 +81,31 @@ def _fake_value(annotation: Any) -> Any:
         return date(2026, 1, 1)
     if annotation is EmailStr:
         return "fake@example.com"
+    if get_origin(annotation) is list:
+        args = get_args(annotation)
+        if not args:
+            return []
+        return [_fake_value(args[0])]
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        return annotation(**_fake_values(annotation))
     raise NotImplementedError(f"fake has no value for field type {annotation!r}")
+
+
+def _match_pattern(pattern: str) -> str:
+    m = re.fullmatch(r"\^\\d\{(\d+)\}\$", pattern)
+    if m:
+        return "1" * int(m.group(1))
+    return "fake-value"
+
+
+def _field_pattern(field: FieldInfo | None) -> str | None:
+    if field is None:
+        return None
+    for metadata in field.metadata:
+        pattern = getattr(metadata, "pattern", None)
+        if isinstance(pattern, str):
+            return pattern
+    return None
 
 
 class FakeStorage:

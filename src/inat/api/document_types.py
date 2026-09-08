@@ -17,6 +17,7 @@ class DocFieldBody(BaseModel):
     label: str = Field(min_length=1)
     description: str = ""
     required: bool = False
+    pattern: str = ""
 
 
 class DocumentTypeCreate(BaseModel):

@@ -10,6 +10,7 @@ class DocFieldType(StrEnum):
     date = "date"
     currency = "currency"
     email = "email"
+    line_items = "line_items"
 
 
 class DocField(BaseModel):
@@ -18,6 +19,7 @@ class DocField(BaseModel):
     label: str
     description: str = ""
     required: bool = False
+    pattern: str = ""
 
 
 class DocumentType(BaseModel):
@@ -39,6 +41,7 @@ def document_type_payload(doc_type: DocumentType) -> dict[str, Any]:
                 "label": f.label,
                 "description": f.description,
                 "required": f.required,
+                "pattern": f.pattern,
             }
             for f in doc_type.fields
         ],
@@ -86,23 +89,62 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 type=DocFieldType.string,
                 label="Customer",
                 required=True,
+                description=(
+                    "The customer's exact name as printed on the invoice, "
+                    "copied verbatim including spelling and case (e.g. 'Canopy Hotel')."
+                ),
+            ),
+            DocField(
+                field="customerTin",
+                type=DocFieldType.string,
+                label="Customer TIN",
+                description=(
+                    "The customer's Tax Identification Number (TIN). It is exactly 10 digits: "
+                    "digits only, no letters, spaces, dashes or other characters. If the printed "
+                    "value contains stray characters (e.g. an 'O' or 'U' standing in for '0'), "
+                    "normalize them to the correct digits."
+                ),
+                pattern=r"^\d{10}$",
             ),
             DocField(
                 field="invoiceNumber",
                 type=DocFieldType.string,
                 label="Invoice number",
                 required=True,
+                description=(
+                    "The invoice number exactly as printed, keeping leading zeros "
+                    "(e.g. '0000266')."
+                ),
             ),
             DocField(
                 field="date",
                 type=DocFieldType.date,
                 label="Date",
+                description=(
+                    "The invoice issue date. Return it as YYYY-MM-DD "
+                    "(e.g. '2020-08-07'), converted from any printed format."
+                ),
             ),
             DocField(
                 field="amount",
                 type=DocFieldType.currency,
                 label="Amount",
                 required=True,
+                description=(
+                    "The total amount due on the invoice, including VAT "
+                    "(e.g. '29756.25')."
+                ),
+            ),
+            DocField(
+                field="lineItems",
+                type=DocFieldType.line_items,
+                label="Line items",
+                description=(
+                    "Every line on the invoice, in order: what was sold (description), how many "
+                    "(quantity), the unit price before VAT (unitPrice), the VAT rate as a decimal "
+                    "(vatRate: 0.15 for 15% VAT, 0 for exempt) and the line subtotal before VAT "
+                    "(amount). Include all lines, do not merge them."
+                ),
             ),
         ],
     ),

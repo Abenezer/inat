@@ -40,6 +40,7 @@ async def test_view_pending_review_document(client, container) -> None:
     assert body["summary"] == "fake-llm-response"
     assert body["confidence"] == 0.95
     assert body["submittedBy"] == "Ann Bee"
+    assert body["contentType"] == "application/pdf"
     assert body["fileUrl"].startswith("https://storage.example/")
 
 

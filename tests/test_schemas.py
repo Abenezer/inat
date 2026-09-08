@@ -73,6 +73,93 @@ async def test_optional_fields_default_to_none() -> None:
     assert instance.amount is None
 
 
+async def test_line_items_compile_into_list_and_validate() -> None:
+    model = cast(Any, compile_document_type(_type(_field("items", DocFieldType.line_items))))
+    instance = model(
+        items=[
+            {
+                "description": "Monthly subscription",
+                "quantity": "1",
+                "unitPrice": "25150.50",
+                "vatRate": "0.15",
+            }
+        ]
+    )
+    assert instance.items[0].description == "Monthly subscription"
+    assert instance.items[0].quantity == Decimal("1")
+    assert instance.items[0].unitPrice == Decimal("25150.50")
+    assert instance.items[0].vatRate == Decimal("0.15")
+    assert instance.items[0].amount is None
+
+    with pytest.raises(ValidationError):
+        model(items=[{"description": "missing numbers"}])
+
+
+async def test_line_items_field_defaults_to_empty_list() -> None:
+    model = cast(Any, compile_document_type(_type(_field("items", DocFieldType.line_items))))
+    instance = model()
+    assert instance.items == []
+
+
+async def test_pattern_field_enforces_format() -> None:
+    model = cast(
+        Any,
+        compile_document_type(
+            _type(
+                DocField(
+                    field="tin",
+                    type=DocFieldType.string,
+                    label="TIN",
+                    description="exactly 10 digits",
+                    pattern=r"^\d{10}$",
+                )
+            )
+        ),
+    )
+    assert model(tin="0800213480").tin == "0800213480"
+    with pytest.raises(ValidationError):
+        model(tin="080U21348")
+
+
+async def test_pattern_appears_in_json_schema_for_llm() -> None:
+    model = cast(
+        Any,
+        compile_document_type(
+            _type(
+                DocField(
+                    field="tin",
+                    type=DocFieldType.string,
+                    label="TIN",
+                    pattern=r"^\d{10}$",
+                )
+            )
+        ),
+    )
+    schema = model.model_json_schema()
+    string_branch = next(
+        b for b in schema["properties"]["tin"]["anyOf"] if b.get("type") == "string"
+    )
+    assert string_branch["pattern"] == r"^\d{10}$"
+    assert schema["properties"]["tin"]["description"] is not None
+
+
+async def test_line_item_constraints_and_descriptions_are_in_schema() -> None:
+    model = cast(Any, compile_document_type(_type(_field("items", DocFieldType.line_items))))
+    schema = model.model_json_schema()
+    item = schema["$defs"]["InvoiceLineItem"]
+
+    def _branch(prop: str) -> dict:
+        return next(
+            b for b in item["properties"][prop]["anyOf"] if "type" in b and b["type"] == "number"
+        )
+
+    assert _branch("quantity")["exclusiveMinimum"] == 0
+    assert _branch("vatRate")["maximum"] == 1
+    assert _branch("unitPrice")["minimum"] == 0
+    assert item["properties"]["vatRate"]["description"]
+    assert item["properties"]["unitPrice"]["description"]
+
+
 async def test_unsupported_field_type_is_rejected() -> None:
     with pytest.raises(ValidationError):
         DocumentType(

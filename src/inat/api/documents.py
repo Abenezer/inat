@@ -1,10 +1,11 @@
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
-from inat.deps import Container, get_container
+from inat.deps import Container, get_auth_context, get_container
 from inat.intake import SUPPORTED_CONTENT_TYPES, SUPPORTED_EXTENSIONS
+from inat.ports import AuthContext
 
 router = APIRouter(prefix="/v1")
 
@@ -12,16 +13,11 @@ router = APIRouter(prefix="/v1")
 @router.post("/documents", status_code=202)
 async def create_document(
     container: Annotated[Container, Depends(get_container)],
+    auth: Annotated[AuthContext, Depends(get_auth_context)],
     file: Annotated[UploadFile, File()],
-    org_id: Annotated[str, Form(alias="orgId")],
-    phone_number: Annotated[str, Form(alias="phoneNumber")],
     idempotency_key: Annotated[str | None, Form(alias="idempotencyKey")] = None,
     text: Annotated[str | None, Form()] = None,
-    x_service_key: Annotated[str, Header(alias="X-Service-Key")] = "",
 ) -> dict[str, str]:
-    if x_service_key != container.config.service_api_key:
-        raise HTTPException(status_code=401, detail="invalid service key")
-
     if not _is_supported(file.filename or "", file.content_type or ""):
         raise HTTPException(
             status_code=415, detail="unsupported file type; use PDF, JPEG, PNG, or TIFF"
@@ -33,8 +29,8 @@ async def create_document(
         raise HTTPException(status_code=413, detail=f"file exceeds the {limit_mb} MB size limit")
 
     result = await container.intake.submit(
-        org_id=org_id,
-        submitter=phone_number,
+        org_id=auth.org_id,
+        submitter=auth.name or auth.email,
         filename=file.filename or "document",
         content_type=file.content_type or "",
         data=data,

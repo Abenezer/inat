@@ -28,12 +28,20 @@ def from_connector_mongo(data: dict[str, Any]) -> Connector:
     return Connector(**data)
 
 
+def _mask_api_key(api_key: str) -> str:
+    if not api_key:
+        return ""
+    if len(api_key) <= 4:
+        return "****"
+    return f"****{api_key[-4:]}"
+
+
 def connector_payload(connector: Connector) -> dict[str, Any]:
     return {
         "id": str(connector.id),
         "name": connector.name,
         "url": connector.url,
-        "apiKey": connector.api_key,
+        "apiKey": _mask_api_key(connector.api_key),
         "enabled": connector.enabled,
         "documentTypes": connector.document_types,
     }

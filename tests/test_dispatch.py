@@ -6,8 +6,8 @@ from inat.ports import AuthContext
 from tests.helpers import pending_review_document, stored_document
 
 COOKIE = {"Cookie": "session=abc"}
-MEMBER = AuthContext(auth_id="user-1", org_id="org-cdt", roles=("member",))
-ADMIN = AuthContext(auth_id="admin-1", org_id="org-cdt", roles=("admin",))
+MEMBER = AuthContext(auth_id="user-1", org_id="org-cdt", roles=("member",), name="Ann Bee")
+ADMIN = AuthContext(auth_id="admin-1", org_id="org-cdt", roles=("admin",), name="Ada Admin")
 ERP_URL = "http://erp.example/hook"
 
 
@@ -64,7 +64,7 @@ async def test_connectors_crud_admin_only(client, container) -> None:
     connector = await _connector(client)
     assert connector["name"] == "erp"
     assert connector["url"] == ERP_URL
-    assert connector["apiKey"] == "erp-key"
+    assert connector["apiKey"] == "****-key"
     assert connector["enabled"] is True
     assert connector["documentTypes"] == ["incoming_invoice"]
 
@@ -79,7 +79,7 @@ async def test_connectors_crud_admin_only(client, container) -> None:
     assert updated.status_code == 200
     assert updated.json()["enabled"] is False
     assert updated.json()["name"] == "erp-legacy"
-    assert updated.json()["apiKey"] == "erp-key"
+    assert updated.json()["apiKey"] == "****-key"
 
     missing = await client.put(
         f"/v1/connectors/{uuid4()}", json={"enabled": False}, headers=COOKIE
@@ -117,7 +117,7 @@ async def test_approval_fans_out_to_matching_enabled_connectors(client, containe
     assert payload["metadata"]["supplierName"] == "fake-value"
     assert payload["summary"] == "fake-llm-response"
     assert "INVOICE #2026-001" in payload["extractedText"]
-    assert payload["submittedBy"] == "+15550001"
+    assert payload["submittedBy"] == "Ada Admin"
     assert payload["orgId"] == "org-cdt"
     assert payload["fileUrl"].startswith("https://storage.example/")
     assert stored["dispatch_results"] == [

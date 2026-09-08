@@ -6,7 +6,7 @@ from inat.ports import AuthContext
 from tests.helpers import pending_review_document, stored_document
 
 COOKIE = {"Cookie": "session=abc"}
-MEMBER = AuthContext(auth_id="user-1", org_id="org-cdt", roles=("member",))
+MEMBER = AuthContext(auth_id="user-1", org_id="org-cdt", roles=("member",), name="Ann Bee")
 
 
 @pytest.fixture(autouse=True)
@@ -39,7 +39,7 @@ async def test_view_pending_review_document(client, container) -> None:
     assert body["metadata"]["supplierName"] == "fake-value"
     assert body["summary"] == "fake-llm-response"
     assert body["confidence"] == 0.95
-    assert body["submittedBy"] == "+15550001"
+    assert body["submittedBy"] == "Ann Bee"
     assert body["fileUrl"].startswith("https://storage.example/")
 
 

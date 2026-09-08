@@ -72,12 +72,13 @@ def get_container(request: Request) -> Container:
 async def get_auth_context(
     container: Annotated[Container, Depends(get_container)],
     cookie: Annotated[str | None, Header(alias="Cookie")] = None,
+    x_api_key: Annotated[str | None, Header(alias="X-Api-Key")] = None,
 ) -> AuthContext:
-    if not cookie:
-        raise HTTPException(status_code=401, detail="missing session cookie")
-    auth = await container.auth.validate(cookie)
+    if not cookie and not x_api_key:
+        raise HTTPException(status_code=401, detail="authentication required")
+    auth = await container.auth.validate(cookie=cookie, api_key=x_api_key)
     if auth is None:
-        raise HTTPException(status_code=401, detail="invalid session")
+        raise HTTPException(status_code=401, detail="invalid credentials")
     return auth
 
 

@@ -1,0 +1,28 @@
+# Context
+
+Terms used across the in@ document intake platform.
+
+## Document intake
+- **Document**: a file a tenant submits for intake (PDF, image, …), the unit of processing in the platform.
+- **Document type**: the business classification of a document (e.g. outgoing invoice, incoming invoice, contract). Each type defines the metadata fields the system extracts and validates.
+- **Outgoing invoice**: a sales invoice a business creates for its own customers. On approval it is delivered as an **outgoing invoice draft** to the invoicing system (efoy). Its metadata carries the customer and detailed line items.
+- **Incoming invoice**: an invoice a business receives from a supplier; distinct from outgoing invoices.
+- **Metadata**: the extracted, validated fields for a document of a given type.
+- **Extracted text**: the raw OCR/text content pulled from a document; feeds classification, metadata, and summary. Stored but not surfaced for review or search.
+- **Organization** (org): the authenticated user's tenant. Derived exclusively from the truAuth identity (a session cookie or an API key acting as its owner); never caller-supplied. All data is stored per-org.
+- **Submitter**: the authenticated user who submitted a document (their name, falling back to email). Derived from identity, not caller-claimed.
+
+## Authentication
+- **Credential**: a truAuth session cookie or an API key. Both resolve to the same authenticated user and their organization. All API routes authenticate through truAuth; there is no shared service key.
+
+## Pipeline
+- **Review**: the human step where a reviewer checks and corrects a document's metadata before approval.
+- **Approval**: the act of releasing a reviewed document for delivery to its connector(s).
+- **Dispatch**: delivering an approved document to a connector (the external system that consumes it).
+- **Connector**: the external system a document is delivered to. A connector is specific to one document type.
+- **Connector credential**: the secret a connector uses to authenticate to its external system. Today every connector is a truwrk-ecosystem target (efoy), so a connector uses the same truAuth API key that authenticates its org — one key, one identity. For an out-of-ecosystem webhook, a connector could instead carry its own distinct credential.
+
+## Integration with efoy (invoicing)
+- **Outgoing invoice draft**: the efoy-side record created when an outgoing invoice is dispatched. efoy assigns its `id` and `invoiceNumber`, and computes subtotal/VAT from the line items.
+- **Customer resolution**: efoy matches a supplied customer by name (case-insensitive substring) within the connector's business, creating the customer if no match exists.
+- **Branch resolution**: efoy resolves a supplied branch by name, or falls back to the business's default branch when omitted.

@@ -15,7 +15,7 @@ async def test_valid_submission_returns_202_with_received_status(client, contain
     )
     assert stored is not None
     assert stored["file_ref"]["bucket"] == "documents"
-    assert stored["submitted_by"] == "+15550001"
+    assert stored["submitted_by"] == "Test User"
 
     actions = [a["action"] for a in stored["audit"]]
     assert "DocumentReceived" in actions
@@ -29,17 +29,10 @@ async def test_submission_provisions_tenant_if_absent(client, container) -> None
     assert await container.mongo.system_db["tenants"].find_one({"org_id": "org-cdt"}) is not None
 
 
-async def test_missing_org_id_or_phone_number_rejected(client, container) -> None:
-    for missing in ("orgId", "phoneNumber"):
-        form, files = multipart()
-        form.pop(missing)
-        resp = await client.post(
-            "/v1/documents",
-            data=form,
-            files=files,
-            headers={"X-Service-Key": container.config.service_api_key},
-        )
-        assert resp.status_code == 422
+async def test_missing_credentials_rejected(client, container) -> None:
+    form, files = multipart()
+    resp = await client.post("/v1/documents", data=form, files=files)
+    assert resp.status_code == 401
 
 
 async def test_unsupported_file_type_rejected(client, container) -> None:
@@ -54,12 +47,6 @@ async def test_oversize_file_rejected(client, container) -> None:
         client, container, data=b"x" * (container.config.max_file_size_bytes + 1)
     )
     assert resp.status_code == 413
-
-
-async def test_missing_service_key_rejected(client, container) -> None:
-    form, files = multipart()
-    resp = await client.post("/v1/documents", data=form, files=files)
-    assert resp.status_code == 401
 
 
 async def test_same_idempotency_key_does_not_duplicate(client, container) -> None:
@@ -128,7 +115,7 @@ async def test_storage_failure_leaves_no_document(config) -> None:
             "/v1/documents",
             data=form,
             files=files,
-            headers={"X-Service-Key": c.config.service_api_key},
+            headers={"X-Api-Key": "key_test"},
         )
     assert resp.status_code == 500
     docs = await c.mongo.documents("org-cdt").count_documents({})

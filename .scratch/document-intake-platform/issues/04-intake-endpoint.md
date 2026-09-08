@@ -13,3 +13,6 @@
 - [ ] Re-posting the same idempotency key does not create a duplicate document
 - [ ] An optional pre-supplied text is stored for later stages
 - [ ] DocumentReceived and FileStored audit events are recorded for the document
+
+## Change note (2026-09-08): identity-based intake auth
+`POST /v1/documents` no longer accepts `orgId`, `phoneNumber`, or a shared `X-Service-Key`. It now requires truAuth authentication (`get_auth_context`), accepting either a `Cookie` or an `X-Api-Key` header; the org and submitter are derived from the authenticated user's identity. `service_api_key` config removed.

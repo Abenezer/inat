@@ -9,6 +9,8 @@ class AuthContext:
     auth_id: str
     org_id: str
     roles: tuple[str, ...]
+    name: str = ""
+    email: str = ""
 
 
 @dataclass(frozen=True)
@@ -68,7 +70,9 @@ class Notifier(Protocol):
 
 
 class SessionValidator(Protocol):
-    async def validate(self, cookie: str) -> AuthContext | None: ...
+    async def validate(
+        self, *, cookie: str | None = None, api_key: str | None = None
+    ) -> AuthContext | None: ...
 
 
 class WebhookClient(Protocol):

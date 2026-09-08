@@ -9,7 +9,6 @@ class Settings(BaseSettings):
     mongo_db: str = "inat"
     redis_url: str = "redis://localhost:6379"
     taskiq_broker: str = "redis"
-    service_api_key: str = "dev-service-key"
     auth_api_url: str = "https://iam.truwrk.lo"
     catch_api_url: str = "http://localhost:3001"
     catch_api_key: str = ""

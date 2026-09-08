@@ -22,14 +22,23 @@ class TruAuthSessionValidator:
         self._base_url = base_url.rstrip("/")
         self._transport = transport
 
-    async def validate(self, cookie: str) -> AuthContext | None:
+    async def validate(
+        self, *, cookie: str | None = None, api_key: str | None = None
+    ) -> AuthContext | None:
+        if not cookie and not api_key:
+            return None
         try:
             async with AsyncClient(
                 base_url=self._base_url, transport=self._transport, timeout=10.0
             ) as client:
-                response = await client.get(
-                    "/api/auth/get-session", headers={"Cookie": cookie}
-                )
+                headers = {}
+                if api_key:
+                    headers["X-Api-Key"] = api_key
+                elif cookie:
+                    headers["Cookie"] = cookie
+                else:
+                    return None
+                response = await client.get("/api/auth/get-session", headers=headers)
         except HTTPError as exc:
             logger.warning("truAuth session validation failed: %s", exc)
             return None
@@ -49,8 +58,16 @@ class TruAuthSessionValidator:
         if not auth_id or not org_id:
             return None
         roles = tuple(str(role) for role in (user.get("roles") or []))
+        name = str(user.get("name") or "")
+        email = str(user.get("email") or "")
         await self._sync(str(auth_id), user, str(org_id), roles)
-        return AuthContext(auth_id=str(auth_id), org_id=str(org_id), roles=roles)
+        return AuthContext(
+            auth_id=str(auth_id),
+            org_id=str(org_id),
+            roles=roles,
+            name=name,
+            email=email,
+        )
 
     async def _sync(
         self, auth_id: str, user: dict[str, Any], org_id: str, roles: tuple[str, ...]

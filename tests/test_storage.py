@@ -1,6 +1,5 @@
 import os
 import socket
-import tempfile
 import time
 from collections.abc import Generator
 from datetime import datetime
@@ -9,7 +8,6 @@ from uuid import UUID
 import aioboto3
 import pytest
 from botocore.exceptions import ClientError
-from testcontainers.core.container import DockerContainer
 
 from inat.storage import (
     S3Storage,
@@ -48,20 +46,12 @@ def _wait_for_port(port: int, timeout: int = 60) -> None:
 
 @pytest.fixture(scope="session")
 def storage_endpoint() -> Generator[str, None, None]:
-    data_dir = tempfile.mkdtemp(prefix="rustfs-data-")
-    os.chmod(data_dir, 0o777)
-    with DockerContainer("rustfs/rustfs:latest") as rustfs:
-        rustfs.with_exposed_ports(9000)
-        rustfs.with_volume_mapping(data_dir, "/data", "rw")
-        rustfs.with_env("RUSTFS_VOLUMES", "/data")
-        rustfs.with_env("RUSTFS_ADDRESS", "0.0.0.0:9000")
-        rustfs.with_env("RUSTFS_ACCESS_KEY", ACCESS_KEY)
-        rustfs.with_env("RUSTFS_SECRET_KEY", SECRET_KEY)
-        rustfs.with_env("RUSTFS_CONSOLE_ENABLE", "false")
-        rustfs.start()
-        port = rustfs.get_exposed_port(9000)
-        _wait_for_port(port)
-        yield f"localhost:{port}"
+    # PREREQUISITE: the compose stack must be running (`docker compose up -d`)
+    # so RustFS is listening on localhost:9000. We use the compose-managed
+    # RustFS instead of a per-run testcontainers container, so interrupted
+    # test runs don't leak orphaned rustfs containers.
+    _wait_for_port(9000)
+    yield "localhost:9000"
 
 
 @pytest.fixture

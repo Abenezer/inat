@@ -114,9 +114,19 @@ class FakeNotifier:
 
 class FakeSessionValidator:
     def __init__(self, auth: AuthContext | None = None) -> None:
-        self.auth = auth or AuthContext(auth_id="user-1", org_id="org-1", roles=("member",))
+        self.auth = auth or AuthContext(
+            auth_id="user-1",
+            org_id="org-cdt",
+            roles=("member",),
+            name="Test User",
+            email="t@example.com",
+        )
+        self.calls: list[dict] = []
 
-    async def validate(self, cookie: str) -> AuthContext | None:
+    async def validate(
+        self, *, cookie: str | None = None, api_key: str | None = None
+    ) -> AuthContext | None:
+        self.calls.append({"cookie": cookie, "api_key": api_key})
         return self.auth
 
 

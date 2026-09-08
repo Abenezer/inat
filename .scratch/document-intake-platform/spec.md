@@ -74,7 +74,7 @@ The V1 intake surface is a REST endpoint (email and Telegram collection are defe
 ### V1 surface
 
 37. As a tenant admin, I want a review page, a connectors page, and a document types page (truAuth-protected), so that I can run the platform without any other tooling.
-38. As a submitter, I want to submit a document from any HTTP client with a shared service key, so that integrations can post documents programmatically.
+38. As a submitter, I want to submit a document from any HTTP client with a truAuth API key or session cookie, so that integrations can post documents programmatically.
 
 ## Implementation Decisions
 
@@ -92,7 +92,7 @@ The V1 intake surface is a REST endpoint (email and Telegram collection are defe
 ### Authentication and authorization
 
 - **Web (review + admin)**: truAuth session cookie. Every request is validated by forwarding the cookie to truAuth `get-session`; on success the user is synced into the system database. Any member of the org can review documents; `owner`/`admin` roles can edit connectors and document types.
-- **Intake**: a shared service secret (`X-Service-Key`) shared with the platform's own adapters and trusted callers.
+- **Intake**: truAuth authentication. `POST /v1/documents` accepts a truAuth session cookie or an API key (`X-Api-Key`); the organization and submitter are derived from the authenticated user's identity. No shared service key.
 - **Dispatch**: each connector holds a truAuth API key (created in the truAuth dashboard, stored server-side); the receiving target verifies it via truAuth `api-key/verify`.
 
 ### Storage
@@ -124,7 +124,7 @@ document_type = {
 
 ### Intake (V1)
 
-- `POST /v1/documents` — multipart: `file`, `orgId`, `phoneNumber` (submitter), optional `idempotencyKey`, optional pre-supplied `text`. Accepts PDF, JPEG, PNG, TIFF up to ~25 MB.
+- `POST /v1/documents` — multipart: `file`, optional `idempotencyKey`, optional pre-supplied `text`. Authenticated via a truAuth session cookie or `X-Api-Key`; org and submitter derived from identity. Accepts PDF, JPEG, PNG, TIFF up to ~25 MB.
 - Responds `202 { documentId, status: "Received" }` immediately; processing runs asynchronously via Taskiq.
 
 ### Processing pipeline

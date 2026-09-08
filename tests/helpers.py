@@ -35,15 +35,13 @@ def text_pdf(text: str) -> bytes:
 
 def multipart(
     *,
-    org_id: str = "org-cdt",
-    phone: str = "+15550001",
     key: str | None = None,
     text: str | None = None,
     filename: str = "inv.pdf",
     data: bytes = b"%PDF-1.4 fake",
     content_type: str = "application/pdf",
 ) -> tuple[dict, dict]:
-    form = {"orgId": org_id, "phoneNumber": phone}
+    form: dict = {}
     if key is not None:
         form["idempotencyKey"] = key
     if text is not None:
@@ -58,7 +56,7 @@ async def submit(client, container, **overrides) -> Response:
         "/v1/documents",
         data=form,
         files=files,
-        headers={"X-Service-Key": container.config.service_api_key},
+        headers={"X-Api-Key": "key_test"},
     )
 
 

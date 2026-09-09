@@ -40,7 +40,8 @@ async def test_correct_persists_field_and_marks_human_corrected(client, containe
     assert applied[0]["actor"] == "user-1"
     assert "time" in applied[0]
     assert applied[0]["changes"] == [
-        {"field": "supplierName", "before": "fake-value", "after": "ACME Corp"}
+        {"field": "supplierName", "before": "fake-value", "after": "ACME Corp"},
+        {"field": "summary", "before": "fake-llm-response", "after": "corrected summary"},
     ]
 
 

@@ -22,6 +22,7 @@ router = APIRouter(prefix="/v1/review")
 
 class CorrectBody(BaseModel):
     fields: dict[str, Any]
+    summary: str | None = None
 
 
 class ChangeTypeBody(BaseModel):
@@ -148,7 +149,17 @@ async def correct_document(
         for key, value in metadata.items()
         if doc.metadata.get(key) != value
     ]
-    summary = await container.understanding.generate_summary(doc, doc_type, metadata)
+    changes = [
+        {"field": key, "before": doc.metadata.get(key), "after": value}
+        for key, value in metadata.items()
+        if doc.metadata.get(key) != value
+    ]
+    if body.summary is None:
+        summary = await container.understanding.generate_summary(doc, doc_type, metadata)
+    else:
+        summary = body.summary.strip()
+    if summary != doc.summary:
+        changes.append({"field": "summary", "before": doc.summary, "after": summary})
     await container.mongo.documents(auth.org_id).update_one(
         {"_id": str(doc.id)},
         {

@@ -159,3 +159,46 @@ async def test_correct_then_approve_completes_partial_document(client, container
 
     assert result.status_code == 200
     assert result.json()["status"] == "Approved"
+
+
+async def test_correct_with_summary_saves_it_without_regeneration(client, container) -> None:
+    resp = await pending_review_document(client, container)
+    doc_id = resp.json()["documentId"]
+    generate_calls: list[str] = []
+
+    async def _spy_generate(document, doc_type, metadata) -> str:
+        generate_calls.append("called")
+        return "regenerated"
+
+    container.understanding.generate_summary = _spy_generate
+
+    corrected = await client.post(
+        f"/v1/review/{doc_id}/correct",
+        headers=COOKIE,
+        json={"fields": {}, "summary": "Hand-written summary"},
+    )
+    assert corrected.status_code == 200
+
+    stored = await stored_document(container, resp)
+    assert stored["summary"] == "Hand-written summary"
+    assert generate_calls == []
+    summary_change = [
+        c for a in stored["audit"] if a["action"] == "CorrectionsApplied" for c in a["changes"]
+        if c["field"] == "summary"
+    ]
+    assert summary_change == [{"field": "summary", "before": "fake-llm-response", "after": "Hand-written summary"}]
+
+
+async def test_correct_without_summary_regenerates(client, container) -> None:
+    resp = await pending_review_document(client, container)
+    doc_id = resp.json()["documentId"]
+
+    corrected = await client.post(
+        f"/v1/review/{doc_id}/correct",
+        headers=COOKIE,
+        json={"fields": {}},
+    )
+    assert corrected.status_code == 200
+
+    stored = await stored_document(container, resp)
+    assert stored["summary"] == "fake-llm-response"

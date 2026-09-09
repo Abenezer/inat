@@ -20,6 +20,7 @@ export function ReviewPage() {
   const [types, setTypes] = useState<DocumentType[]>([]);
   const [audit, setAudit] = useState<AuditEvent[]>([]);
   const [editing, setEditing] = useState<Record<string, unknown>>({});
+  const [summary, setSummary] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -38,6 +39,7 @@ export function ReviewPage() {
       setTypes(typeResp.documentTypes);
       setAudit(auditResp.audit);
       setEditing(review.metadata);
+      setSummary(review.summary);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Failed to load document");
     } finally {
@@ -77,7 +79,9 @@ export function ReviewPage() {
   const isPending = doc.status === "PendingReview";
   const isFailed = doc.status === "DispatchFailed";
   const canEdit = isPending || isFailed;
-  const formDirty = JSON.stringify(editing) !== JSON.stringify(doc.metadata);
+  const formDirty =
+    JSON.stringify(editing) !== JSON.stringify(doc.metadata) ||
+    summary !== doc.summary;
 
   const runAction = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true);
@@ -97,7 +101,7 @@ export function ReviewPage() {
   // unsaved form corrections first — otherwise the user's edits are lost.
   const withCorrections = (fn: () => Promise<unknown>) => async () => {
     if (formDirty) {
-      await correct(documentId, editing);
+      await correct(documentId, editing, summary);
     }
     await fn();
   };
@@ -142,8 +146,15 @@ export function ReviewPage() {
                   />
                 ) : (
                   <div className="flex flex-col items-center gap-2 py-8">
-                    <p className="text-base-content/60">PDF preview not rendered in-browser.</p>
-                    <a href={doc.fileUrl} target="_blank" rel="noreferrer" className="btn btn-primary">
+                    <p className="text-base-content/60">
+                      PDF preview not rendered in-browser.
+                    </p>
+                    <a
+                      href={doc.fileUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-primary"
+                    >
                       Open original
                     </a>
                   </div>
@@ -157,14 +168,25 @@ export function ReviewPage() {
           <div className="card bg-base-100 shadow">
             <div className="card-body">
               <h2 className="card-title text-sm">Summary</h2>
-              <p className="text-sm">{doc.summary}</p>
+              {canEdit ? (
+                <textarea
+                  className="textarea textarea-bordered w-full text-sm min-h-32"
+                  value={summary}
+                  disabled={busy}
+                  onChange={(e) => setSummary(e.target.value)}
+                />
+              ) : (
+                <p className="text-sm whitespace-pre-wrap">{doc.summary}</p>
+              )}
               <div className="divider my-1"></div>
               <dl className="grid grid-cols-2 gap-2 text-sm">
                 <dt className="text-base-content/60">Type</dt>
                 <dd className="text-right">{doc.documentType ?? "—"}</dd>
                 <dt className="text-base-content/60">Confidence</dt>
                 <dd className="text-right">
-                  {doc.confidence != null ? `${Math.round(doc.confidence * 100)}%` : "—"}
+                  {doc.confidence != null
+                    ? `${Math.round(doc.confidence * 100)}%`
+                    : "—"}
                 </dd>
                 <dt className="text-base-content/60">Submitted by</dt>
                 <dd className="text-right">{doc.submittedBy}</dd>
@@ -231,7 +253,7 @@ export function ReviewPage() {
                       disabled={busy}
                       onClick={() =>
                         runAction(
-                          () => correct(documentId, editing),
+                          () => correct(documentId, editing, summary),
                           "Corrections saved",
                         )
                       }
@@ -242,7 +264,10 @@ export function ReviewPage() {
                       className="btn btn-error"
                       disabled={busy}
                       onClick={() =>
-                        runAction(withCorrections(() => reject(documentId)), "Document rejected")
+                        runAction(
+                          withCorrections(() => reject(documentId)),
+                          "Document rejected",
+                        )
                       }
                     >
                       Reject
@@ -268,7 +293,7 @@ export function ReviewPage() {
                       disabled={busy}
                       onClick={() =>
                         runAction(
-                          () => correct(documentId, editing),
+                          () => correct(documentId, editing, summary),
                           "Corrections saved",
                         )
                       }
@@ -294,42 +319,58 @@ export function ReviewPage() {
           </div>
 
           <div className="card bg-base-100 shadow">
-            <div className="card-body">
-              <h2 className="card-title text-sm">Audit trail</h2>
-              <ul className="timeline timeline-vertical timeline-compact">
-                {audit
-                  .slice()
-                  .reverse()
-                  .map((event, i) => (
-                    <li key={i}>
-                      <div className="timeline-middle">
-                        <span className="badge badge-ghost badge-sm">
-                          {event.action}
-                        </span>
-                      </div>
-                      <div className={`timeline-end text-xs ${i > 0 ? "timeline-box" : ""}`}>
-                        <div className="text-base-content/70">
-                          {new Date(event.time).toLocaleString()}
+            <details className="collapse collapse-arrow">
+              <summary className="collapse-title text-sm font-semibold min-h-0 py-4">
+                <h2 className="card-title text-sm">Audit trail</h2>
+              </summary>
+              <div className="collapse-content">
+                <ul className="timeline timeline-vertical timeline-compact">
+                  {audit
+                    .slice()
+                    .reverse()
+                    .map((event, i) => (
+                      <li key={i}>
+                        <div className="timeline-middle">
+                          <span className="badge badge-ghost badge-sm">
+                            {event.action}
+                          </span>
                         </div>
-                        <div className="text-base-content/50">by {event.actor}</div>
-                        {Object.entries(event)
-                          .filter(([key]) => key !== "action" && key !== "actor" && key !== "time")
-                          .map(([key, value]) => (
-                            <div key={key} className="mt-0.5 text-base-content/60">
-                              <span className="font-medium">{key}: </span>
-                              <span className="break-all whitespace-pre-wrap">
-                                {typeof value === "string"
-                                  ? value
-                                  : JSON.stringify(value, null, 1)}
-                              </span>
-                            </div>
-                          ))}
-                      </div>
-                      <hr className="bg-base-300" />
-                    </li>
-                  ))}
-              </ul>
-            </div>
+                        <div
+                          className={`timeline-end text-xs ${i > 0 ? "timeline-box" : ""}`}
+                        >
+                          <div className="text-base-content/70">
+                            {new Date(event.time).toLocaleString()}
+                          </div>
+                          <div className="text-base-content/50">
+                            by {event.actor}
+                          </div>
+                          {Object.entries(event)
+                            .filter(
+                              ([key]) =>
+                                key !== "action" &&
+                                key !== "actor" &&
+                                key !== "time",
+                            )
+                            .map(([key, value]) => (
+                              <div
+                                key={key}
+                                className="mt-0.5 text-base-content/60"
+                              >
+                                <span className="font-medium">{key}: </span>
+                                <span className="break-all whitespace-pre-wrap">
+                                  {typeof value === "string"
+                                    ? value
+                                    : JSON.stringify(value, null, 1)}
+                                </span>
+                              </div>
+                            ))}
+                        </div>
+                        <hr className="bg-base-300" />
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            </details>
           </div>
         </div>
       </div>

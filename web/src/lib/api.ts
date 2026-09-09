@@ -68,10 +68,13 @@ export function reject(documentId: string): Promise<{ status: string }> {
 export function correct(
   documentId: string,
   fields: Record<string, unknown>,
+  summary?: string,
 ): Promise<{ status: string; humanCorrected: boolean }> {
   return request<{ status: string; humanCorrected: boolean }>(`/v1/review/${documentId}/correct`, {
     method: "POST",
-    body: JSON.stringify({ fields }),
+    body: JSON.stringify(
+      summary === undefined ? { fields } : { fields, summary },
+    ),
   });
 }
 

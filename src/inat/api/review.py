@@ -129,7 +129,11 @@ async def correct_document(
     container: Annotated[Container, Depends(get_container)],
 ) -> dict[str, Any]:
     doc = await _load(container, auth, document_id)
-    _require_pending_review(doc)
+    if doc.status not in (DocumentStatus.pending_review, DocumentStatus.dispatch_failed):
+        raise HTTPException(
+            status_code=409,
+            detail="corrections are only allowed for pending review or failed dispatch documents",
+        )
     doc_type = await _load_type(container, auth, doc.document_type)
     merged = {**doc.metadata, **body.fields}
     try:

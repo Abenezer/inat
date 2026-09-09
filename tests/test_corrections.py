@@ -92,6 +92,40 @@ async def test_correct_requires_session_and_pending_status(client, container) ->
     ).status_code == 409
 
 
+async def test_correct_allowed_on_failed_dispatch(client, container) -> None:
+    container.auth.auth = AuthContext(
+        auth_id="admin-1", org_id="org-cdt", roles=("admin",), name="Ada Admin"
+    )
+    erp_url = "http://erp.example/hook"
+    created = await client.post(
+        "/v1/connectors",
+        json={"name": "erp", "url": erp_url, "apiKey": "k", "documentTypes": ["incoming_invoice"]},
+        headers=COOKIE,
+    )
+    assert created.status_code == 201
+    container.webhook.failures[erp_url] = 99
+
+    resp = await pending_review_document(client, container)
+    doc_id = resp.json()["documentId"]
+    await client.post(f"/v1/review/{doc_id}/approve", headers=COOKIE)
+    await container.broker.wait_all()
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "DispatchFailed"
+
+    container.llm.response = "failed-doc summary"
+    result = await client.post(
+        f"/v1/review/{doc_id}/correct",
+        json={"fields": {"supplierName": "Corrected Corp"}},
+        headers=COOKIE,
+    )
+
+    assert result.status_code == 200
+    assert result.json()["status"] == "DispatchFailed"
+    stored = await stored_document(container, resp)
+    assert stored["metadata"]["supplierName"] == "Corrected Corp"
+    assert stored["human_corrected"] is True
+
+
 async def test_change_type_reextracts_against_new_schema(client, container) -> None:
     resp = await pending_review_document(client, container)
     doc_id = resp.json()["documentId"]

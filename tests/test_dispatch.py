@@ -1,7 +1,9 @@
-from uuid import uuid4
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
 
 import pytest
 
+from inat.main import create_app
 from inat.ports import AuthContext
 from tests.helpers import pending_review_document, stored_document
 
@@ -80,6 +82,13 @@ async def test_connectors_crud_admin_only(client, container) -> None:
     assert updated.json()["enabled"] is False
     assert updated.json()["name"] == "erp-legacy"
     assert updated.json()["apiKey"] == "****-key"
+    retracted = await client.put(
+        f"/v1/connectors/{connector['id']}",
+        json={"enabled": True, "name": "erp", "contract": "efoy-invoice"},
+        headers=COOKIE,
+    )
+    assert retracted.status_code == 200
+    assert retracted.json()["contract"] == "efoy-invoice"
 
     missing = await client.put(f"/v1/connectors/{uuid4()}", json={"enabled": False}, headers=COOKIE)
     assert missing.status_code == 404
@@ -233,6 +242,41 @@ async def test_dispatch_success_notifies_phone(client, container) -> None:
     assert "dispatched successfully" in message["content"]
 
 
+async def test_efoy_contract_maps_metadata_to_top_level(client, container) -> None:
+    await _as_admin(container)
+    created = await client.post(
+        "/v1/connectors",
+        json={
+            "name": "efoy",
+            "url": ERP_URL,
+            "apiKey": "erp-key",
+            "documentTypes": ["outgoing_invoice"],
+            "contract": "efoy-invoice",
+        },
+        headers=COOKIE,
+    )
+    assert created.status_code == 201
+    assert created.json()["contract"] == "efoy-invoice"
+
+    resp = await pending_review_document(client, container, doc_type="outgoing_invoice")
+    doc_id = resp.json()["documentId"]
+    await _approve_and_drain(client, container, doc_id)
+
+    post = container.webhook.posts[0]
+    payload = post["payload"]
+    assert payload["customerName"] == "fake-value"
+    assert payload["customerTin"] == "1111111111"
+    assert "metadata" not in payload
+    line = payload["lineItems"][0]
+    assert line["description"] == "fake-value"
+    assert line["quantity"] == 1.0
+    assert isinstance(line["quantity"], float)
+    assert isinstance(line["unitPrice"], float)
+
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "Completed"
+
+
 async def test_approve_without_connectors_completes(client, container) -> None:
     resp = await pending_review_document(client, container)
     await _approve_and_drain(client, container, resp.json()["documentId"])
@@ -241,3 +285,60 @@ async def test_approve_without_connectors_completes(client, container) -> None:
     assert stored["status"] == "Completed"
     assert stored["dispatch_results"] == []
     assert container.webhook.posts == []
+
+
+def _zombie_doc(org_id: str, *, doc_id: str, started_at: str) -> dict:
+    return {
+        "_id": doc_id,
+        "org_id": org_id,
+        "doc_number": "DOC-TEST-" + doc_id[:8],
+        "status": "Dispatching",
+        "document_type": "incoming_invoice",
+        "metadata": {},
+        "audit": [
+            {"action": "Approved", "actor": "user-1", "time": started_at},
+            {"action": "DispatchStarted", "actor": "system", "time": started_at},
+        ],
+    }
+
+
+async def test_recover_stale_reenqueues_zombie_dispatch(client, container) -> None:
+    org_id = "org-cdt"
+    stale = _zombie_doc(
+        org_id,
+        doc_id=str(uuid4()),
+        started_at="2026-01-01T00:00:00+00:00",
+    )
+    fresh = _zombie_doc(
+        org_id,
+        doc_id=str(uuid4()),
+        started_at=datetime.now(UTC).isoformat(),
+    )
+    await container.mongo.documents(org_id).insert_many([stale, fresh])
+
+    recovered = await container.dispatch.recover_stale()
+    await container.broker.wait_all()
+
+    assert UUID(stale["_id"]) in recovered
+    assert UUID(fresh["_id"]) not in recovered
+    recovered_doc = await container.mongo.documents(org_id).find_one({"_id": stale["_id"]})
+    assert recovered_doc["status"] == "Completed"
+    fresh_doc = await container.mongo.documents(org_id).find_one({"_id": fresh["_id"]})
+    assert fresh_doc["status"] == "Dispatching"
+
+
+async def test_lifespan_runs_recovery_on_startup(container) -> None:
+    org_id = "org-cdt"
+    stale = _zombie_doc(
+        org_id,
+        doc_id=str(uuid4()),
+        started_at="2026-01-01T00:00:00+00:00",
+    )
+    await container.mongo.documents(org_id).insert_one(stale)
+
+    app = create_app(config=container.config, container=container)
+    async with app.router.lifespan_context(app):
+        await container.broker.wait_all()
+
+    recovered = await container.mongo.documents(org_id).find_one({"_id": stale["_id"]})
+    assert recovered["status"] == "Completed"

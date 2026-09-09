@@ -1,13 +1,18 @@
 import asyncio
 import logging
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
 from httpx import HTTPError
 from taskiq import AsyncBroker
 
-from inat.connectors import Connector, ConnectorService
+from inat.connectors import (
+    EFOY_INVOICE_CONTRACT,
+    Connector,
+    ConnectorService,
+)
 from inat.db import Mongo
 from inat.documents import (
     Document,
@@ -19,6 +24,34 @@ from inat.ports import Notifier, StorageClient, WebhookClient
 from inat.settings import SettingsService
 
 logger = logging.getLogger(__name__)
+
+
+def _payload_for_contract(target: Connector, payload: dict[str, Any]) -> dict[str, Any]:
+    """Adapt the generic intake envelope to the connector's target contract."""
+    if target.contract != EFOY_INVOICE_CONTRACT:
+        return payload
+    metadata = payload.get("metadata") or {}
+    return {
+        "customerName": metadata.get("customerName"),
+        "customerTin": metadata.get("customerTin") or None,
+        "lineItems": [
+            {
+                "description": item.get("description") or "",
+                "quantity": _as_decimal(item.get("quantity")),
+                "unitPrice": _as_decimal(item.get("unitPrice")),
+                "vatRate": _as_decimal(item.get("vatRate")),
+            }
+            for item in metadata.get("lineItems") or []
+            if isinstance(item, dict)
+        ],
+    }
+
+
+def _as_decimal(value: Any) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
 
 
 @dataclass
@@ -37,6 +70,39 @@ class DispatchService:
         task = self.broker.find_task("dispatch_document")
         assert task is not None, "dispatch_document task must be registered"
         await task.kiq(str(document_id), org_id)
+
+    async def recover_stale(self) -> list[UUID]:
+        """Re-enqueue dispatches left in Dispatching by a server restart.
+
+        A dispatch task that died mid-retry (e.g. the in-memory broker's task
+        pool is lost when uvicorn restarts) leaves the document in Dispatching
+        forever. Anything older than the longest possible retry cycle is
+        assumed dead and re-submitted; run() continues from the Dispatching
+        state. In-flight dispatches always finish well before the cutoff.
+        """
+        grace = self.retry_base_seconds * (2**self.max_attempts - 1) + 300
+        cutoff = datetime.now(UTC) - timedelta(seconds=grace)
+        recovered: list[UUID] = []
+        for org_id in await self.mongo.tenant_org_ids():
+            cursor = self.mongo.documents(org_id).find(
+                {"status": DocumentStatus.dispatching.value}
+            )
+            async for data in cursor:
+                doc = from_document_mongo(data)
+                started = max(
+                    (
+                        datetime.fromisoformat(event["time"])
+                        for event in doc.audit
+                        if event.get("action") == "DispatchStarted" and event.get("time")
+                    ),
+                    default=None,
+                )
+                if started is not None and started.tzinfo is None:
+                    started = started.replace(tzinfo=UTC)
+                if started is None or started < cutoff:
+                    await self.submit(doc.id, org_id)
+                    recovered.append(doc.id)
+        return recovered
 
     async def run(self, document_id: UUID, org_id: str) -> None:
         data = await self.mongo.documents(org_id).find_one({"_id": str(document_id)})
@@ -72,7 +138,8 @@ class DispatchService:
         results: list[dict[str, Any]] = []
         failures: list[dict[str, Any]] = []
         for target in targets:
-            delivered, attempts, error = await self._deliver(target, payload)
+            body = _payload_for_contract(target, payload)
+            delivered, attempts, error = await self._deliver(target, body)
             if delivered:
                 results.append(
                     {"connector": target.name, "status": "delivered", "attempts": attempts}

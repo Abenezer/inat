@@ -15,6 +15,7 @@ function renderScalarInput(
   field: DocField,
   value: unknown,
   onChange: (next: string) => void,
+  disabled?: boolean,
 ): ReactNode {
   const current = value == null ? "" : String(value);
   switch (field.type) {
@@ -24,6 +25,7 @@ function renderScalarInput(
           type="date"
           className={fieldInputClass(field)}
           value={current}
+          disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
         />
       );
@@ -33,6 +35,7 @@ function renderScalarInput(
           type="email"
           className={fieldInputClass(field)}
           value={current}
+          disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
         />
       );
@@ -44,6 +47,7 @@ function renderScalarInput(
           inputMode="decimal"
           className={fieldInputClass(field)}
           value={current}
+          disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
         />
       );
@@ -53,6 +57,7 @@ function renderScalarInput(
           type="text"
           className={fieldInputClass(field)}
           value={current}
+          disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
         />
       );
@@ -99,8 +104,11 @@ export function MetadataForm({ fields, metadata, onChange, disabled }: Props) {
                 {field.required && <span className="text-error"> *</span>}
               </span>
             </label>
-            {renderScalarInput(field, metadata[field.field], (next) =>
-              setScalar(field.field, next),
+            {renderScalarInput(
+              field,
+              metadata[field.field],
+              (next) => setScalar(field.field, next),
+              disabled,
             )}
             {field.description && (
               <div className="label">

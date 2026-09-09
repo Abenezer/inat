@@ -1,6 +1,6 @@
 from typing import Any
 
-from httpx import AsyncClient
+from httpx import AsyncClient, HTTPStatusError
 
 
 class HttpxWebhookClient:
@@ -9,4 +9,10 @@ class HttpxWebhookClient:
             response = await client.post(
                 url, json=payload, headers={"X-API-Key": api_key}
             )
-            response.raise_for_status()
+            try:
+                response.raise_for_status()
+            except HTTPStatusError as exc:
+                body = response.text[:500]
+                raise HTTPStatusError(
+                    f"{exc} | response body: {body}", request=exc.request, response=exc.response
+                ) from exc

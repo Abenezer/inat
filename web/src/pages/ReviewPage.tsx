@@ -76,7 +76,8 @@ export function ReviewPage() {
   const fields = currentType?.fields ?? [];
   const isPending = doc.status === "PendingReview";
   const isFailed = doc.status === "DispatchFailed";
-  const canEdit = isPending;
+  const canEdit = isPending || isFailed;
+  const formDirty = JSON.stringify(editing) !== JSON.stringify(doc.metadata);
 
   const runAction = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true);
@@ -90,6 +91,15 @@ export function ReviewPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  // Dispatch, reject and retry all act on the stored metadata, so persist any
+  // unsaved form corrections first — otherwise the user's edits are lost.
+  const withCorrections = (fn: () => Promise<unknown>) => async () => {
+    if (formDirty) {
+      await correct(documentId, editing);
+    }
+    await fn();
   };
 
   return (
@@ -214,7 +224,7 @@ export function ReviewPage() {
               )}
 
               <div className="card-actions justify-end mt-4">
-                {canEdit && (
+                {isPending && (
                   <>
                     <button
                       className="btn btn-ghost"
@@ -231,7 +241,9 @@ export function ReviewPage() {
                     <button
                       className="btn btn-error"
                       disabled={busy}
-                      onClick={() => runAction(() => reject(documentId), "Document rejected")}
+                      onClick={() =>
+                        runAction(withCorrections(() => reject(documentId)), "Document rejected")
+                      }
                     >
                       Reject
                     </button>
@@ -239,7 +251,10 @@ export function ReviewPage() {
                       className="btn btn-primary"
                       disabled={busy}
                       onClick={() =>
-                        runAction(() => approve(documentId), "Approved and dispatched")
+                        runAction(
+                          withCorrections(() => approve(documentId)),
+                          "Approved and dispatched",
+                        )
                       }
                     >
                       Confirm & dispatch
@@ -247,13 +262,32 @@ export function ReviewPage() {
                   </>
                 )}
                 {isFailed && (
-                  <button
-                    className="btn btn-warning"
-                    disabled={busy}
-                    onClick={() => runAction(() => retryDispatch(documentId), "Dispatch retried")}
-                  >
-                    Retry dispatch
-                  </button>
+                  <>
+                    <button
+                      className="btn btn-ghost"
+                      disabled={busy}
+                      onClick={() =>
+                        runAction(
+                          () => correct(documentId, editing),
+                          "Corrections saved",
+                        )
+                      }
+                    >
+                      Save corrections
+                    </button>
+                    <button
+                      className="btn btn-warning"
+                      disabled={busy}
+                      onClick={() =>
+                        runAction(
+                          withCorrections(() => retryDispatch(documentId)),
+                          "Dispatch retried",
+                        )
+                      }
+                    >
+                      Retry dispatch
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -278,6 +312,18 @@ export function ReviewPage() {
                           {new Date(event.time).toLocaleString()}
                         </div>
                         <div className="text-base-content/50">by {event.actor}</div>
+                        {Object.entries(event)
+                          .filter(([key]) => key !== "action" && key !== "actor" && key !== "time")
+                          .map(([key, value]) => (
+                            <div key={key} className="mt-0.5 text-base-content/60">
+                              <span className="font-medium">{key}: </span>
+                              <span className="break-all whitespace-pre-wrap">
+                                {typeof value === "string"
+                                  ? value
+                                  : JSON.stringify(value, null, 1)}
+                              </span>
+                            </div>
+                          ))}
                       </div>
                       <hr className="bg-base-300" />
                     </li>

@@ -7,6 +7,7 @@ const TABS: { key: DocumentStatus; label: string; icon: string }[] = [
   { key: "PendingReview", label: "Pending review", icon: "🕓" },
   { key: "DispatchFailed", label: "Dispatch failed", icon: "⚠️" },
   { key: "Dispatching", label: "Dispatching", icon: "📤" },
+  { key: "Completed", label: "Completed", icon: "✅" },
 ];
 
 export function QueuePage() {

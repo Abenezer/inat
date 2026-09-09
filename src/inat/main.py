@@ -23,6 +23,7 @@ def create_app(config: Settings | None = None, container: Container | None = Non
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        await container.dispatch.recover_stale()
         yield
         if owns_container:
             await container.mongo.close()

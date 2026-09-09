@@ -5,6 +5,9 @@ from pydantic import BaseModel, Field
 
 from inat.db import Mongo
 
+GENERIC_CONTRACT = "generic"
+EFOY_INVOICE_CONTRACT = "efoy-invoice"
+
 
 class Connector(BaseModel):
     id: UUID = Field(default_factory=uuid4)
@@ -14,6 +17,7 @@ class Connector(BaseModel):
     api_key: str = ""
     enabled: bool = True
     document_types: list[str] = Field(default_factory=list)
+    contract: str = GENERIC_CONTRACT
 
 
 def to_connector_mongo(connector: Connector) -> dict[str, Any]:
@@ -44,6 +48,7 @@ def connector_payload(connector: Connector) -> dict[str, Any]:
         "apiKey": _mask_api_key(connector.api_key),
         "enabled": connector.enabled,
         "documentTypes": connector.document_types,
+        "contract": connector.contract,
     }
 
 
@@ -60,6 +65,7 @@ class ConnectorService:
         api_key: str,
         enabled: bool,
         document_types: list[str],
+        contract: str = GENERIC_CONTRACT,
     ) -> Connector:
         connector = Connector(
             org_id=org_id,
@@ -68,6 +74,7 @@ class ConnectorService:
             api_key=api_key,
             enabled=enabled,
             document_types=document_types,
+            contract=contract,
         )
         await self._mongo.tenant_db(org_id)["connectors"].insert_one(
             to_connector_mongo(connector)

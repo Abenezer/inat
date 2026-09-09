@@ -24,6 +24,11 @@ class Mongo:
     def documents(self, org_id: str) -> AsyncIOMotorCollection:
         return self.tenant_db(org_id)["documents"]
 
+    async def tenant_org_ids(self) -> list[str]:
+        prefix = tenant_db_name("")
+        names = await self.client.list_database_names()
+        return [name[len(prefix):] for name in names if name.startswith(prefix)]
+
     async def ping(self) -> bool:
         result = await self.system_db.command("ping")
         return result.get("ok") == 1.0

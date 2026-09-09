@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
-from inat.connectors import connector_payload
+from inat.connectors import GENERIC_CONTRACT, connector_payload
 from inat.deps import Container, get_container, require_admin
 from inat.ports import AuthContext
 
@@ -17,14 +17,16 @@ class ConnectorCreate(BaseModel):
     api_key: str = Field(default="", alias="apiKey")
     enabled: bool = True
     document_types: list[str] = Field(default_factory=list, alias="documentTypes")
+    contract: str = GENERIC_CONTRACT
 
 
 class ConnectorUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1)
-    url: str | None = Field(default=None, min_length=1)
+    url: str | None = Field(default=None)
     api_key: str | None = Field(default=None, alias="apiKey")
     enabled: bool | None = None
     document_types: list[str] | None = Field(default=None, alias="documentTypes")
+    contract: str | None = None
 
 
 @router.get("/connectors")
@@ -50,6 +52,7 @@ async def create_connector(
         api_key=body.api_key,
         enabled=body.enabled,
         document_types=body.document_types,
+        contract=body.contract,
     )
     return connector_payload(connector)
 
@@ -71,6 +74,7 @@ async def update_connector(
         api_key=body.api_key,
         enabled=body.enabled,
         document_types=body.document_types,
+        contract=body.contract,
     )
     if connector is None:
         raise HTTPException(status_code=404, detail="connector not found")

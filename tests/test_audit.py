@@ -25,7 +25,7 @@ def _assert_ordered(actions: list[str], *expected: str) -> None:
 
 
 async def _audit(client, doc_id: str) -> list[dict]:
-    resp = await client.get(f"/review/{doc_id}/audit", headers=COOKIE)
+    resp = await client.get(f"/v1/review/{doc_id}/audit", headers=COOKIE)
     assert resp.status_code == 200
     body = resp.json()
     assert body["documentId"] == doc_id
@@ -51,13 +51,13 @@ async def test_full_lifecycle_audit_trail(client, container) -> None:
     doc_id = resp.json()["documentId"]
 
     corrected = await client.post(
-        f"/review/{doc_id}/correct",
+        f"/v1/review/{doc_id}/correct",
         json={"fields": {"supplierName": "ACME Corp"}},
         headers=COOKIE,
     )
     assert corrected.status_code == 200
 
-    approved = await client.post(f"/review/{doc_id}/approve", headers=COOKIE)
+    approved = await client.post(f"/v1/review/{doc_id}/approve", headers=COOKIE)
     assert approved.status_code == 200
     await container.broker.wait_all()
     stored = await stored_document(container, resp)
@@ -94,7 +94,7 @@ async def test_rejected_document_trail(client, container) -> None:
     resp = await pending_review_document(client, container)
     doc_id = resp.json()["documentId"]
 
-    rejected = await client.post(f"/review/{doc_id}/reject", headers=COOKIE)
+    rejected = await client.post(f"/v1/review/{doc_id}/reject", headers=COOKIE)
     assert rejected.status_code == 200
 
     trail = await _audit(client, doc_id)
@@ -106,9 +106,7 @@ async def test_audit_scoped_to_tenant_and_session(client, container) -> None:
     resp = await pending_review_document(client, container)
     doc_id = resp.json()["documentId"]
 
-    assert (await client.get(f"/review/{doc_id}/audit")).status_code == 401
+    assert (await client.get(f"/v1/review/{doc_id}/audit")).status_code == 401
 
     container.auth.auth = AuthContext(auth_id="user-2", org_id="org-2", roles=("member",))
-    assert (
-        await client.get(f"/review/{doc_id}/audit", headers=COOKIE)
-    ).status_code == 404
+    assert (await client.get(f"/v1/review/{doc_id}/audit", headers=COOKIE)).status_code == 404

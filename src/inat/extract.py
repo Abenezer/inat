@@ -13,6 +13,7 @@ from inat.documents import (
     record_failure,
     record_usage,
 )
+from inat.intake import detect_content_type
 from inat.ports import LLMClient, StorageClient
 
 logger = logging.getLogger(__name__)
@@ -98,25 +99,13 @@ class TextExtractor:
         await self._mongo.documents(doc.org_id).update_one({"_id": str(doc.id)}, update)
 
 
-_IMAGE_MAGIC: tuple[tuple[bytes, str], ...] = (
-    (b"\xff\xd8\xff", "image/jpeg"),
-    (b"\x89PNG\r\n\x1a\n", "image/png"),
-    (b"II*\x00", "image/tiff"),
-    (b"MM\x00*", "image/tiff"),
-)
-
-
 def _detect_kind(data: bytes, content_type: str) -> tuple[str, str]:
-    if data.startswith(b"%PDF-"):
-        return "pdf", "application/pdf"
-    for magic, mime in _IMAGE_MAGIC:
-        if data.startswith(magic):
-            return "image", mime
-    if content_type == "application/pdf":
-        return "pdf", content_type
-    if content_type in ("image/jpeg", "image/png", "image/tiff"):
-        return "image", content_type
-    return "unknown", content_type
+    mime = detect_content_type(data, content_type)
+    if mime == "application/pdf":
+        return "pdf", mime
+    if mime in ("image/jpeg", "image/png", "image/tiff"):
+        return "image", mime
+    return "unknown", mime
 
 
 def _extract_pdf_text(data: bytes) -> str:

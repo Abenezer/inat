@@ -1,13 +1,50 @@
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 
 from inat.deps import Container, get_auth_context, get_container
+from inat.documents import Document, DocumentStatus, from_document_mongo
 from inat.intake import SUPPORTED_CONTENT_TYPES, SUPPORTED_EXTENSIONS
 from inat.ports import AuthContext
 
 router = APIRouter(prefix="/v1")
+
+
+@router.get("/documents")
+async def list_documents(
+    auth: Annotated[AuthContext, Depends(get_auth_context)],
+    container: Annotated[Container, Depends(get_container)],
+    status: Annotated[list[DocumentStatus] | None, Query()] = None,
+) -> dict[str, list[dict[str, Any]]]:
+    await container.tenancy.provision(auth.org_id)
+    collection = container.mongo.documents(auth.org_id)
+    cursor = collection.find({"status": {"$in": [s.value for s in status]}} if status else {})
+    docs = [from_document_mongo(d) async for d in cursor]
+    docs.sort(key=lambda d: _received_time(d))
+    return {"documents": [queue_payload(d) for d in docs]}
+
+
+def queue_payload(doc: Document) -> dict[str, Any]:
+    return {
+        "documentId": str(doc.id),
+        "docNumber": doc.doc_number,
+        "status": doc.status.value,
+        "documentType": doc.document_type,
+        "metadata": doc.metadata,
+        "summary": doc.summary,
+        "confidence": doc.confidence,
+        "submittedBy": doc.submitted_by,
+        "contentType": doc.content_type,
+        "createdAt": _received_time(doc),
+    }
+
+
+def _received_time(doc: Document) -> str:
+    for event in doc.audit:
+        if event.get("action") == "DocumentReceived":
+            return event.get("time", "")
+    return ""
 
 
 @router.post("/documents", status_code=202)

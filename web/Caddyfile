@@ -1,0 +1,51 @@
+# in@ — paste-ready blocks for /etc/caddy/Caddyfile (systemd caddy on the host).
+#
+# DEV SETUP (current): Caddy fronts the Rspack dev server (:8093) — HMR over
+# HTTPS, no rebuilds. The browser only ever talks to https://inat.truwrk.lo.
+#
+# Path contract (matches web/src/lib/api.ts and the dev-server proxy):
+#   /v1/*          → FastAPI backend (:8000) — all API calls, including
+#                    review data/actions which live under /v1/review/*.
+#   anything else  → the Rspack dev server (:8093). /review/{id} is a
+#                    client-side route served by the dev server's
+#                    historyApiFallback, so deep links work.
+#
+# truAuth's session cookie is set on .truwrk.lo (parent domain), so the browser
+# presents it to inat.truwrk.lo automatically — no cookie handling in Caddy.
+# Caddy proxies the dev server's HMR websocket (/ws) transparently.
+
+# ---------- 1. Standalone app (replaces the existing inat.truwrk.lo block) --
+inat.truwrk.lo {
+	tls internal
+
+	# Backend API
+	handle /v1/* {
+		reverse_proxy 127.0.0.1:8000
+	}
+
+	# Rspack dev server (HMR); swap for dist in production:
+	#   root * /path/to/in@/web/dist
+	#   try_files {path} /index.html
+	#   file_server
+	handle {
+		reverse_proxy 127.0.0.1:8093
+	}
+}
+
+# ---------- 2. Remote under the shell (add inside the my.truwrk.lo block) ---
+# For when the MF shell consumes in@ as a remote, next to the other remotes:
+#
+#	my.truwrk.lo {
+#		...
+#		handle_path /inat-app/* {
+#			reverse_proxy 127.0.0.1:8093
+#		}
+#	}
+#
+# handle_path strips /inat-app, so the remote's own asset paths (runtime
+# publicPath "auto" derives from the remoteEntry.js URL) resolve correctly.
+# A separate backend proxy is NOT needed there: the shell forwards /v1/* to
+# inat's backend the same way it forwards its own API paths — or mount the
+# inat backend under the shell's API prefix when you build the host.
+#
+# After editing: sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy

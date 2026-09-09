@@ -1,0 +1,5 @@
+# The in@ review UI lives in a separate React + Rspack module-federation remote (inat-web)
+
+The review UI is a standalone React app (daisyUI + Tailwind v4) in this repo at `web/`, built with Rspack and Module Federation so it is consumable as a **remote** by a future truwrk host. The backend `in@` repo stays pure Python and serves only the JSON APIs; the browser talks to FastAPI through a dev-server proxy (same origin for the session cookie), and a future host mounts the remote at a path prefix with react-router handling `/queue` and `/review/:id` internally. Kept as a separate remote so the same UI can be embedded into the wider truwrk shell rather than pinned to one host.
+
+The review data API lives under `/v1/review/*`, not `/review/*`: the SPA page owns the `/review/{id}` URL (it is a client-side route served with an index.html fallback by Caddy/the dev server), so `GET /review/{id}` returns HTML, not JSON. Initially both shared `/review/{id}`, which made the URL ambiguous for any reverse proxy.

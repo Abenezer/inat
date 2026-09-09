@@ -17,6 +17,8 @@ Terms used across the in@ document intake platform.
 
 ## Pipeline
 - **Review**: the human step where a reviewer checks and corrects a document's metadata before approval.
+- **Review queue**: the list of documents awaiting a reviewer's action — PendingReview (approve/correct/reject), plus DispatchFailed (needs a manual retry) and Dispatching (in flight). It is the landing surface of the review UI.
+- **Review page**: the per-document surface where a reviewer sees the summary, extracted metadata, confidence, and original file, then acts: correct, change type, reject, or approve. "Confirm to dispatch" is the Approve action.
 - **Approval**: the act of releasing a reviewed document for delivery to its connector(s).
 - **Dispatch**: delivering an approved document to a connector (the external system that consumes it).
 - **Connector**: the external system a document is delivered to. A connector is specific to one document type.

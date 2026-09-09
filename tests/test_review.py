@@ -28,7 +28,7 @@ async def test_view_pending_review_document(client, container) -> None:
     resp = await pending_review_document(client, container)
     doc_id = resp.json()["documentId"]
 
-    view = await client.get(f"/review/{doc_id}", headers=COOKIE)
+    view = await client.get(f"/v1/review/{doc_id}", headers=COOKIE)
 
     assert view.status_code == 200
     body = view.json()
@@ -48,13 +48,13 @@ async def test_view_requires_session(client, container) -> None:
     resp = await pending_review_document(client, container)
     doc_id = resp.json()["documentId"]
 
-    assert (await client.get(f"/review/{doc_id}")).status_code == 401
-    assert (await client.post(f"/review/{doc_id}/approve")).status_code == 401
-    assert (await client.post(f"/review/{doc_id}/reject")).status_code == 401
+    assert (await client.get(f"/v1/review/{doc_id}")).status_code == 401
+    assert (await client.post(f"/v1/review/{doc_id}/approve")).status_code == 401
+    assert (await client.post(f"/v1/review/{doc_id}/reject")).status_code == 401
 
 
 async def test_unknown_document_returns_404(client) -> None:
-    assert (await client.get(f"/review/{uuid4()}", headers=COOKIE)).status_code == 404
+    assert (await client.get(f"/v1/review/{uuid4()}", headers=COOKIE)).status_code == 404
 
 
 async def test_approve_sets_approved_with_actor(client, container) -> None:
@@ -62,7 +62,7 @@ async def test_approve_sets_approved_with_actor(client, container) -> None:
     doc_id = resp.json()["documentId"]
     submitted = _capture_dispatch(container)
 
-    result = await client.post(f"/review/{doc_id}/approve", headers=COOKIE)
+    result = await client.post(f"/v1/review/{doc_id}/approve", headers=COOKIE)
 
     assert result.status_code == 200
     assert result.json() == {"documentId": doc_id, "status": "Approved"}
@@ -77,7 +77,7 @@ async def test_reject_sets_rejected_and_keeps_file(client, container) -> None:
     resp = await pending_review_document(client, container)
     doc_id = resp.json()["documentId"]
 
-    result = await client.post(f"/review/{doc_id}/reject", headers=COOKIE)
+    result = await client.post(f"/v1/review/{doc_id}/reject", headers=COOKIE)
 
     assert result.status_code == 200
     assert result.json() == {"documentId": doc_id, "status": "Rejected"}
@@ -94,9 +94,9 @@ async def test_other_org_cannot_view_or_act(client, container) -> None:
 
     container.auth.auth = AuthContext(auth_id="user-2", org_id="org-2", roles=("member",))
 
-    assert (await client.get(f"/review/{doc_id}", headers=COOKIE)).status_code == 404
-    assert (await client.post(f"/review/{doc_id}/approve", headers=COOKIE)).status_code == 404
-    assert (await client.post(f"/review/{doc_id}/reject", headers=COOKIE)).status_code == 404
+    assert (await client.get(f"/v1/review/{doc_id}", headers=COOKIE)).status_code == 404
+    assert (await client.post(f"/v1/review/{doc_id}/approve", headers=COOKIE)).status_code == 404
+    assert (await client.post(f"/v1/review/{doc_id}/reject", headers=COOKIE)).status_code == 404
 
 
 async def test_any_member_can_approve(client, container) -> None:
@@ -105,7 +105,7 @@ async def test_any_member_can_approve(client, container) -> None:
     container.auth.auth = AuthContext(auth_id="user-9", org_id="org-cdt", roles=("member",))
     submitted = _capture_dispatch(container)
 
-    result = await client.post(f"/review/{doc_id}/approve", headers=COOKIE)
+    result = await client.post(f"/v1/review/{doc_id}/approve", headers=COOKIE)
 
     assert result.status_code == 200
     assert submitted == [{"documentId": doc_id, "orgId": "org-cdt"}]
@@ -119,11 +119,11 @@ async def test_approve_rejects_non_pending_document(client, container) -> None:
     resp = await pending_review_document(client, container)
     doc_id = resp.json()["documentId"]
 
-    rejected = await client.post(f"/review/{doc_id}/reject", headers=COOKIE)
+    rejected = await client.post(f"/v1/review/{doc_id}/reject", headers=COOKIE)
     assert rejected.status_code == 200
 
-    assert (await client.post(f"/review/{doc_id}/approve", headers=COOKIE)).status_code == 409
-    assert (await client.post(f"/review/{doc_id}/reject", headers=COOKIE)).status_code == 409
+    assert (await client.post(f"/v1/review/{doc_id}/approve", headers=COOKIE)).status_code == 409
+    assert (await client.post(f"/v1/review/{doc_id}/reject", headers=COOKIE)).status_code == 409
 
 
 async def test_approve_blocked_when_required_metadata_missing(client, container) -> None:
@@ -133,7 +133,7 @@ async def test_approve_blocked_when_required_metadata_missing(client, container)
         {"_id": doc_id}, {"$set": {"metadata.invoiceNumber": None}}
     )
 
-    result = await client.post(f"/review/{doc_id}/approve", headers=COOKIE)
+    result = await client.post(f"/v1/review/{doc_id}/approve", headers=COOKIE)
 
     assert result.status_code == 409
     assert "invoiceNumber" in result.json()["detail"]
@@ -149,13 +149,13 @@ async def test_correct_then_approve_completes_partial_document(client, container
     )
 
     corrected = await client.post(
-        f"/review/{doc_id}/correct",
+        f"/v1/review/{doc_id}/correct",
         headers=COOKIE,
         json={"fields": {"invoiceNumber": "DRAFT-001"}},
     )
     assert corrected.status_code == 200
 
-    result = await client.post(f"/review/{doc_id}/approve", headers=COOKIE)
+    result = await client.post(f"/v1/review/{doc_id}/approve", headers=COOKIE)
 
     assert result.status_code == 200
     assert result.json()["status"] == "Approved"

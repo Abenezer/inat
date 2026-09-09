@@ -75,6 +75,23 @@ async def test_file_is_stored_via_storage(client, container) -> None:
     assert stored[0]["data"] == b"pdf-bytes"
 
 
+async def test_mislabeled_image_sniffs_real_content_type(client, container) -> None:
+    resp = await submit(
+        client, container,
+        data=b"\x89PNG\r\n\x1a\n fake-png-bytes",
+        content_type="application/pdf",
+        filename="screenshot.png",
+    )
+    assert resp.status_code == 202
+
+    stored_obj = container.storage.objects[0]
+    assert stored_obj["content_type"] == "image/png"
+    doc = await container.mongo.documents("org-cdt").find_one(
+        {"_id": resp.json()["documentId"]}
+    )
+    assert doc["content_type"] == "image/png"
+
+
 async def test_storage_failure_leaves_no_document(config) -> None:
     from httpx import ASGITransport, AsyncClient
 

@@ -45,7 +45,7 @@ async def _connector(
 
 
 async def _approve_and_drain(client, container, doc_id: str):
-    approved = await client.post(f"/review/{doc_id}/approve", headers=COOKIE)
+    approved = await client.post(f"/v1/review/{doc_id}/approve", headers=COOKIE)
     assert approved.status_code == 200
     await container.broker.wait_all()
     return approved
@@ -81,9 +81,7 @@ async def test_connectors_crud_admin_only(client, container) -> None:
     assert updated.json()["name"] == "erp-legacy"
     assert updated.json()["apiKey"] == "****-key"
 
-    missing = await client.put(
-        f"/v1/connectors/{uuid4()}", json={"enabled": False}, headers=COOKIE
-    )
+    missing = await client.put(f"/v1/connectors/{uuid4()}", json={"enabled": False}, headers=COOKIE)
     assert missing.status_code == 404
 
     bad_url = await client.post(
@@ -98,9 +96,7 @@ async def test_approval_fans_out_to_matching_enabled_connectors(client, containe
     await _connector(
         client, name="crm", url="http://crm.example/hook", document_types=("contract",)
     )
-    await _connector(
-        client, name="off", url="http://off.example/hook", enabled=False
-    )
+    await _connector(client, name="off", url="http://off.example/hook", enabled=False)
 
     resp = await pending_review_document(client, container)
     doc_id = resp.json()["documentId"]
@@ -204,7 +200,7 @@ async def test_retry_dispatch_reenters_job(client, container) -> None:
     assert stored["status"] == "DispatchFailed"
 
     container.webhook.failures[ERP_URL] = 0
-    retried = await client.post(f"/review/{doc_id}/retry-dispatch", headers=COOKIE)
+    retried = await client.post(f"/v1/review/{doc_id}/retry-dispatch", headers=COOKIE)
     assert retried.status_code == 200
     assert retried.json() == {"documentId": doc_id, "status": "Dispatching"}
     await container.broker.wait_all()
@@ -218,9 +214,9 @@ async def test_retry_dispatch_only_from_failed(client, container) -> None:
     doc_id = resp.json()["documentId"]
 
     assert (
-        await client.post(f"/review/{doc_id}/retry-dispatch", headers=COOKIE)
+        await client.post(f"/v1/review/{doc_id}/retry-dispatch", headers=COOKIE)
     ).status_code == 409
-    assert (await client.post(f"/review/{doc_id}/retry-dispatch")).status_code == 401
+    assert (await client.post(f"/v1/review/{doc_id}/retry-dispatch")).status_code == 401
 
 
 async def test_dispatch_success_notifies_phone(client, container) -> None:

@@ -112,9 +112,7 @@ async def test_custom_type_field_description_and_pattern_round_trip(client, cont
     assert field["pattern"] == r"^\d{10}$"
 
     listed = await client.get("/v1/document-types", headers=COOKIE)
-    field = next(t for t in listed.json()["documentTypes"] if t["code"] == "tin_note")[
-        "fields"
-    ][0]
+    field = next(t for t in listed.json()["documentTypes"] if t["code"] == "tin_note")["fields"][0]
     assert field["description"] == "exactly 10 digits"
     assert field["pattern"] == r"^\d{10}$"
 
@@ -134,9 +132,11 @@ async def test_invalid_schema_rejected(client, container) -> None:
 
     bad_type = await client.post(
         "/v1/document-types",
-        json={**DELIVERY_NOTE, "code": "bad", "fields": [
-            {"field": "x", "type": "nonsense", "label": "X"}
-        ]},
+        json={
+            **DELIVERY_NOTE,
+            "code": "bad",
+            "fields": [{"field": "x", "type": "nonsense", "label": "X"}],
+        },
         headers=COOKIE,
     )
     assert bad_type.status_code == 422
@@ -166,7 +166,7 @@ async def test_custom_type_becomes_classification_candidate_and_review_choice(
     classify_as(container, doc_type="incoming_invoice")
     resp = await pending_review_document(client, container)
     changed = await client.post(
-        f"/review/{resp.json()['documentId']}/change-type",
+        f"/v1/review/{resp.json()['documentId']}/change-type",
         json={"documentType": "delivery_note"},
         headers=COOKIE,
     )

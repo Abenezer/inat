@@ -18,7 +18,9 @@ async def test_correct_persists_field_and_marks_human_corrected(client, containe
     container.llm.response = "corrected summary"
 
     result = await client.post(
-        f"/review/{doc_id}/correct", json={"fields": {"supplierName": "ACME Corp"}}, headers=COOKIE
+        f"/v1/review/{doc_id}/correct",
+        json={"fields": {"supplierName": "ACME Corp"}},
+        headers=COOKIE,
     )
 
     assert result.status_code == 200
@@ -42,15 +44,13 @@ async def test_correct_persists_field_and_marks_human_corrected(client, containe
     ]
 
 
-async def test_correct_invalid_value_rejected_without_changing_document(
-    client, container
-) -> None:
+async def test_correct_invalid_value_rejected_without_changing_document(client, container) -> None:
     resp = await pending_review_document(client, container)
     doc_id = resp.json()["documentId"]
     before = await stored_document(container, resp)
 
     result = await client.post(
-        f"/review/{doc_id}/correct", json={"fields": {"amount": "not-a-number"}}, headers=COOKIE
+        f"/v1/review/{doc_id}/correct", json={"fields": {"amount": "not-a-number"}}, headers=COOKIE
     )
 
     assert result.status_code == 422
@@ -66,7 +66,7 @@ async def test_correct_unknown_field_rejected(client, container) -> None:
     doc_id = resp.json()["documentId"]
 
     result = await client.post(
-        f"/review/{doc_id}/correct", json={"fields": {"bogus": "x"}}, headers=COOKIE
+        f"/v1/review/{doc_id}/correct", json={"fields": {"bogus": "x"}}, headers=COOKIE
     )
 
     assert result.status_code == 422
@@ -80,14 +80,14 @@ async def test_correct_requires_session_and_pending_status(client, container) ->
     doc_id = resp.json()["documentId"]
 
     assert (
-        await client.post(f"/review/{doc_id}/correct", json={"fields": {"supplierName": "x"}})
+        await client.post(f"/v1/review/{doc_id}/correct", json={"fields": {"supplierName": "x"}})
     ).status_code == 401
 
-    approved = await client.post(f"/review/{doc_id}/approve", headers=COOKIE)
+    approved = await client.post(f"/v1/review/{doc_id}/approve", headers=COOKIE)
     assert approved.status_code == 200
     assert (
         await client.post(
-            f"/review/{doc_id}/correct", json={"fields": {"supplierName": "x"}}, headers=COOKIE
+            f"/v1/review/{doc_id}/correct", json={"fields": {"supplierName": "x"}}, headers=COOKIE
         )
     ).status_code == 409
 
@@ -98,7 +98,7 @@ async def test_change_type_reextracts_against_new_schema(client, container) -> N
     container.llm.response = "contract summary"
 
     result = await client.post(
-        f"/review/{doc_id}/change-type", json={"documentType": "contract"}, headers=COOKIE
+        f"/v1/review/{doc_id}/change-type", json={"documentType": "contract"}, headers=COOKIE
     )
 
     assert result.status_code == 200
@@ -118,14 +118,12 @@ async def test_change_type_reextracts_against_new_schema(client, container) -> N
     assert changed[0]["to_type"] == "contract"
 
 
-async def test_change_type_unknown_rejected_without_changing_document(
-    client, container
-) -> None:
+async def test_change_type_unknown_rejected_without_changing_document(client, container) -> None:
     resp = await pending_review_document(client, container)
     doc_id = resp.json()["documentId"]
 
     result = await client.post(
-        f"/review/{doc_id}/change-type", json={"documentType": "nope"}, headers=COOKIE
+        f"/v1/review/{doc_id}/change-type", json={"documentType": "nope"}, headers=COOKIE
     )
 
     assert result.status_code == 404

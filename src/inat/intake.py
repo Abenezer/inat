@@ -19,6 +19,23 @@ SUPPORTED_CONTENT_TYPES: frozenset[str] = frozenset(
     {"application/pdf", "image/jpeg", "image/png", "image/tiff"}
 )
 
+_IMAGE_MAGIC: tuple[tuple[bytes, str], ...] = (
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"II*\x00", "image/tiff"),
+    (b"MM\x00*", "image/tiff"),
+)
+
+
+def detect_content_type(data: bytes, declared: str) -> str:
+    """Sniff the real content type from magic bytes, falling back to the declared type."""
+    if data.startswith(b"%PDF-"):
+        return "application/pdf"
+    for magic, mime in _IMAGE_MAGIC:
+        if data.startswith(magic):
+            return mime
+    return declared
+
 
 @dataclass(frozen=True)
 class IntakeResult:
@@ -71,6 +88,8 @@ class IntakeService:
             )
             if existing:
                 return await self._replay(existing)
+
+        content_type = detect_content_type(data, content_type)
 
         doc_number = await self._tenancy.next_document_id(org_id)
         doc = Document(

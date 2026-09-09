@@ -17,7 +17,7 @@ from inat.ports import AuthContext
 from inat.schemas import compile_document_type
 from inat.understanding import missing_required
 
-router = APIRouter(prefix="/review")
+router = APIRouter(prefix="/v1/review")
 
 
 class CorrectBody(BaseModel):
@@ -115,9 +115,7 @@ async def _load(container: Container, auth: AuthContext, document_id: UUID) -> D
 async def _load_type(container: Container, auth: AuthContext, code: str | None) -> DocumentType:
     if not code:
         raise HTTPException(status_code=409, detail="document has no type")
-    data = await container.mongo.tenant_db(auth.org_id)["document_types"].find_one(
-        {"code": code}
-    )
+    data = await container.mongo.tenant_db(auth.org_id)["document_types"].find_one({"code": code})
     if data is None:
         raise HTTPException(status_code=409, detail=f"unknown document type {code!r}")
     return DocumentType(**data)
@@ -180,9 +178,7 @@ async def change_document_type(
         {"code": body.document_type}
     )
     if data is None:
-        raise HTTPException(
-            status_code=404, detail=f"unknown document type {body.document_type!r}"
-        )
+        raise HTTPException(status_code=404, detail=f"unknown document type {body.document_type!r}")
     new_type = DocumentType(**data)
     metadata = await container.understanding.extract_metadata(doc, new_type)
     summary = await container.understanding.generate_summary(doc, new_type, metadata)

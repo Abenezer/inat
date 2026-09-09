@@ -1,0 +1,33 @@
+{
+  "name": "inat-web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "NODE_ENV=development rspack serve",
+    "build": "NODE_ENV=production rspack build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@heroui/use-theme": "^2.1.10",
+    "daisyui": "^5.7.28",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router-dom": "^7.18.3",
+    "tailwindcss": "^4.3.3"
+  },
+  "devDependencies": {
+    "@module-federation/enhanced": "^2.9.0",
+    "@rspack/cli": "^2.2.3",
+    "@rspack/core": "^2.2.3",
+    "@rspack/dev-server": "^2.2.1",
+    "@rspack/plugin-react-refresh": "^2.0.2",
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/node": "^26.5.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "postcss": "^8.5.6",
+    "postcss-loader": "^8.2.0",
+    "typescript": "^6.0.3"
+  }
+}

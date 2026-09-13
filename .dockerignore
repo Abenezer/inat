@@ -1,0 +1,15 @@
+.git
+.github
+.venv
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.scratch
+docs
+web
+tests
+.env
+.env.*
+*.md
+__pycache__
+*.py[cod]

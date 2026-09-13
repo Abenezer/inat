@@ -186,8 +186,56 @@ async def test_storage_config_not_tenant_editable(client, container) -> None:
     )
 
     assert resp.status_code == 200
-    assert resp.json() == {"notificationPhone": "+TENANT-branch"}
+    assert resp.json()["notificationPhone"] == "+TENANT-branch"
     raw = await container.mongo.tenant_db("org-cdt")["settings"].find_one({"_id": "tenant"})
     assert raw is not None
     assert "storageConfig" not in raw
     assert "storage_config" not in raw
+
+
+async def test_system_types_carry_descriptions(client, container) -> None:
+    await _as_admin(container)
+
+    listed = await client.get("/v1/document-types", headers=COOKIE)
+
+    types = {t["code"]: t for t in listed.json()["documentTypes"]}
+    assert "must pay" in types["incoming_invoice"]["description"]
+    assert "owes us" in types["outgoing_invoice"]["description"]
+    assert all("description" in t for t in types.values())
+
+
+async def test_creates_type_with_description(client, container) -> None:
+    await _as_admin(container)
+
+    created = await client.post(
+        "/v1/document-types",
+        json={
+            **DELIVERY_NOTE,
+            "description": "A note that my goods have been delivered.",
+        },
+        headers=COOKIE,
+    )
+
+    assert created.status_code == 201
+    assert created.json()["description"] == "A note that my goods have been delivered."
+
+
+async def test_create_rejects_over_cap_description(client, container) -> None:
+    await _as_admin(container)
+
+    resp = await client.post(
+        "/v1/document-types",
+        json={**DELIVERY_NOTE, "description": "x" * 1001},
+        headers=COOKIE,
+    )
+
+    assert resp.status_code == 422
+
+
+async def test_create_without_description_defaults_empty(client, container) -> None:
+    await _as_admin(container)
+
+    created = await client.post("/v1/document-types", json=DELIVERY_NOTE, headers=COOKIE)
+
+    assert created.status_code == 201
+    assert created.json()["description"] == ""

@@ -5,6 +5,7 @@ from typing import Any
 from httpx import AsyncBaseTransport, AsyncClient, HTTPError
 
 from inat.db import Mongo
+from inat.orgs import OrgCache
 from inat.ports import AuthContext
 
 logger = logging.getLogger(__name__)
@@ -85,3 +86,4 @@ class TruAuthSessionValidator:
             },
             upsert=True,
         )
+        await OrgCache(self._mongo).record(org_id, str(user.get("orgName") or ""))

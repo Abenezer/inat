@@ -11,8 +11,14 @@ SESSION: dict[str, Any] = {
         "name": "Ann Bee",
         "roles": ["owner", "admin"],
         "orgId": "org-1",
+        "orgName": "Example Business PLC",
     },
     "session": {"id": "session-1"},
+}
+
+SESSION_WITHOUT_BUSINESS_NAME: dict[str, Any] = {
+    "user": {k: v for k, v in SESSION["user"].items() if k != "orgName"},
+    "session": {},
 }
 
 
@@ -104,3 +110,35 @@ async def test_error_status_means_no_session(container) -> None:
     validator, _ = _validator(container, payload={"error": "x"}, status_code=401)
 
     assert await validator.validate(cookie="truwrk_session=abc") is None
+
+
+async def test_session_caches_business_name(container) -> None:
+    validator, _ = _validator(container)
+
+    await validator.validate(cookie="truwrk_session=abc")
+
+    org = await container.mongo.system_db["orgs"].find_one({"_id": "org-1"})
+    assert org is not None
+    assert org["name"] == "Example Business PLC"
+
+
+async def test_changed_business_name_self_heals(container) -> None:
+    validator, _ = _validator(container)
+    await validator.validate(cookie="truwrk_session=abc")
+
+    renamed = {"user": {**SESSION["user"], "orgName": "Example Business Ltd"}, "session": {}}
+    validator, _ = _validator(container, payload=renamed)
+    await validator.validate(cookie="truwrk_session=abc")
+
+    org = await container.mongo.system_db["orgs"].find_one({"_id": "org-1"})
+    assert org is not None
+    assert org["name"] == "Example Business Ltd"
+
+
+async def test_session_without_business_name_leaves_cache_untouched(container) -> None:
+    validator, _ = _validator(container, payload=SESSION_WITHOUT_BUSINESS_NAME)
+
+    await validator.validate(cookie="truwrk_session=abc")
+
+    org = await container.mongo.system_db["orgs"].find_one({"_id": "org-1"})
+    assert org is None

@@ -186,7 +186,9 @@ async def test_correct_with_summary_saves_it_without_regeneration(client, contai
         c for a in stored["audit"] if a["action"] == "CorrectionsApplied" for c in a["changes"]
         if c["field"] == "summary"
     ]
-    assert summary_change == [{"field": "summary", "before": "fake-llm-response", "after": "Hand-written summary"}]
+    assert summary_change == [
+        {"field": "summary", "before": "fake-llm-response", "after": "Hand-written summary"}
+    ]
 
 
 async def test_correct_without_summary_regenerates(client, container) -> None:

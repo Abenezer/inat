@@ -101,3 +101,17 @@ async def test_partial_metadata_reaches_pending_review_with_gaps_flagged(
     assert "UnderstandingFailed" not in actions
     partial = next(a for a in stored["audit"] if a["action"] == "MetadataPartial")
     assert partial["missingFields"] == ["invoiceNumber"]
+
+async def test_classification_prompt_lists_type_descriptions(client, container) -> None:
+    classify_as(container, doc_type="incoming_invoice")
+    resp = await _process_text_pdf(client, container)
+
+    assert resp.status_code == 202
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "PendingReview"
+
+    _, user = container.llm.extract_calls[0]
+    assert (
+        "- outgoing_invoice: Outgoing Invoice — A sales invoice this business "
+        "issued to its own customer" in user
+    )

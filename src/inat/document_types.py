@@ -16,6 +16,7 @@ class DocumentTypeService:
         *,
         name: str,
         code: str,
+        description: str = "",
         fields: list[DocField],
     ) -> DocumentType | None:
         existing = await self._mongo.tenant_db(org_id)["document_types"].find_one(
@@ -23,7 +24,9 @@ class DocumentTypeService:
         )
         if existing is not None:
             return None
-        doc_type = DocumentType(code=code, name=name, is_system=False, fields=fields)
+        doc_type = DocumentType(
+            code=code, name=name, description=description, is_system=False, fields=fields
+        )
         await self._mongo.tenant_db(org_id)["document_types"].insert_one(
             doc_type.model_dump(mode="json")
         )

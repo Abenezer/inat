@@ -25,6 +25,7 @@ class DocField(BaseModel):
 class DocumentType(BaseModel):
     code: str
     name: str
+    description: str = ""
     is_system: bool = False
     fields: list[DocField] = Field(default_factory=list)
 
@@ -33,6 +34,7 @@ def document_type_payload(doc_type: DocumentType) -> dict[str, Any]:
     return {
         "code": doc_type.code,
         "name": doc_type.name,
+        "description": doc_type.description,
         "isSystem": doc_type.is_system,
         "fields": [
             {
@@ -53,6 +55,10 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
         code="incoming_invoice",
         name="Incoming Invoice",
         is_system=True,
+        description=(
+            "A supplier invoice this business received and must pay: shows "
+            "goods or services we purchased and what we owe the supplier."
+        ),
         fields=[
             DocField(
                 field="supplierName",
@@ -83,6 +89,10 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
         code="outgoing_invoice",
         name="Outgoing Invoice",
         is_system=True,
+        description=(
+            "A sales invoice this business issued to its own customer: shows "
+            "what we sold and what the customer owes us."
+        ),
         fields=[
             DocField(
                 field="customerName",
@@ -152,6 +162,10 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
         code="contract",
         name="Contract",
         is_system=True,
+        description=(
+            "A signed agreement between this business and a counterparty "
+            "setting out obligations, dates and payment terms."
+        ),
         fields=[
             DocField(
                 field="counterpartyName",
@@ -180,6 +194,10 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
         code="purchase_order",
         name="Purchase Order",
         is_system=True,
+        description=(
+            "An order document this business issued to buy goods or services "
+            "from a supplier, ahead of any invoice."
+        ),
         fields=[
             DocField(
                 field="supplierName",
@@ -209,6 +227,10 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
         code="hr_letter",
         name="HR Letter",
         is_system=True,
+        description=(
+            "A letter from Human Resources about an employee: employment, "
+            "salary, leave, promotion or termination matters."
+        ),
         fields=[
             DocField(
                 field="employeeName",
@@ -232,6 +254,10 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
         code="bank_statement",
         name="Bank Statement",
         is_system=True,
+        description=(
+            "A bank-issued statement listing an account's transactions over "
+            "a period, with balances."
+        ),
         fields=[
             DocField(
                 field="accountHolder",
@@ -260,6 +286,10 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
         code="general_letter",
         name="General Letter",
         is_system=True,
+        description=(
+            "Any other business letter that does not fit a more specific "
+            "type, addressed to or from another party."
+        ),
         fields=[
             DocField(
                 field="subject",

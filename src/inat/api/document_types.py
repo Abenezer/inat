@@ -23,6 +23,7 @@ class DocFieldBody(BaseModel):
 class DocumentTypeCreate(BaseModel):
     name: str = Field(min_length=1)
     code: str = Field(min_length=1)
+    description: str = Field("", max_length=1000)
     fields: list[DocFieldBody] = Field(min_length=1)
 
 
@@ -49,7 +50,7 @@ async def create_document_type(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     await container.tenancy.provision(auth.org_id)
     doc_type = await container.document_types.create_type(
-        auth.org_id, name=body.name, code=body.code, fields=fields
+        auth.org_id, name=body.name, code=body.code, description=body.description, fields=fields
     )
     if doc_type is None:
         raise HTTPException(status_code=409, detail=f"document type {body.code!r} exists")

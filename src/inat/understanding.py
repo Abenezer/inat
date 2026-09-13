@@ -15,6 +15,7 @@ from inat.documents import (
     record_usage,
 )
 from inat.domain import DocumentType
+from inat.orgs import OrgCache
 from inat.ports import LLMClient, Notifier
 from inat.schemas import compile_document_type
 from inat.settings import SettingsService
@@ -33,6 +34,17 @@ SUMMARY_SYSTEM = (
     "Write a concise, human-readable 2-4 sentence summary of the document "
     "for a reviewer who will decide whether to approve it."
 )
+
+
+def with_business_context(base: str, name: str, text: str) -> str:
+    lines = []
+    if name:
+        lines.append(f"Business name: {name}")
+    if text:
+        lines.append(text)
+    if not lines:
+        return base
+    return f"{base}\n\nBusiness context:\n" + "\n".join(lines)
 
 
 class ClassificationResponse(BaseModel):
@@ -60,7 +72,13 @@ class UnderstandingService:
         self._llm = llm
         self._notifier = notifier
         self._settings = settings
+        self._orgs = OrgCache(mongo)
         self._review_base_url = review_base_url
+
+    async def _system(self, base: str, org_id: str) -> str:
+        name = await self._orgs.name(org_id)
+        text = await self._settings.business_context(org_id)
+        return with_business_context(base, name, text)
 
     async def run(self, document_id: UUID, org_id: str) -> None:
         data = await self._mongo.documents(org_id).find_one({"_id": str(document_id)})
@@ -95,9 +113,9 @@ class UnderstandingService:
         types = await self._mongo.tenant_db(org_id)["document_types"].find({}).to_list(None)
         if not types:
             raise ValueError("tenant has no document types")
-        type_list = "\n".join(f"- {t['code']}: {t['name']}" for t in types)
+        type_list = "\n".join(_type_line(t) for t in types)
         result = await self._llm.extract(
-            system=CLASSIFY_SYSTEM,
+            system=await self._system(CLASSIFY_SYSTEM, org_id),
             user=(
                 f"Document text:\n{doc.extracted_text}\n\n"
                 f"Choose from these types:\n{type_list}\n\nReturn the classification."
@@ -116,7 +134,7 @@ class UnderstandingService:
     async def extract_metadata(self, doc: Document, doc_type: DocumentType) -> dict:
         model = compile_document_type(doc_type)
         result = await self._llm.extract(
-            system=METADATA_SYSTEM,
+            system=await self._system(METADATA_SYSTEM, doc.org_id),
             user=(
                 f"Document type: {doc_type.name}\n"
                 f"Document text:\n{doc.extracted_text}\n\nExtract the fields."
@@ -132,7 +150,7 @@ class UnderstandingService:
     ) -> tuple[dict, list[str]]:
         model = compile_document_type(doc_type)
         result = await self._llm.extract(
-            system=METADATA_SYSTEM,
+            system=await self._system(METADATA_SYSTEM, doc.org_id),
             user=(
                 f"Document type: {doc_type.name}\n"
                 f"Document text:\n{doc.extracted_text}\n\nExtract the fields."
@@ -151,7 +169,7 @@ class UnderstandingService:
         self, doc: Document, doc_type: DocumentType, metadata: dict
     ) -> str:
         result = await self._llm.complete(
-            system=SUMMARY_SYSTEM,
+            system=await self._system(SUMMARY_SYSTEM, doc.org_id),
             user=(
                 f"Document type: {doc_type.name}\n"
                 f"Extracted fields: {metadata}\n"
@@ -198,6 +216,12 @@ class UnderstandingService:
             )
         except HTTPError as exc:
             logger.warning("review notification failed for %s: %s", doc.id, exc)
+
+
+def _type_line(t: dict) -> str:
+    base = f"- {t['code']}: {t['name']}"
+    description = str(t.get("description") or "")
+    return f"{base} — {description}" if description else base
 
 
 def missing_required(doc_type: DocumentType, metadata: dict) -> list[str]:

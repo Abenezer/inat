@@ -5,12 +5,17 @@ Terms used across the in@ document intake platform.
 ## Document intake
 - **Document**: a file a tenant submits for intake (PDF, image, …), the unit of processing in the platform.
 - **Document type**: the business classification of a document (e.g. outgoing invoice, incoming invoice, contract). Each type defines the metadata fields the system extracts and validates.
+- **Document type description**: short prose on a document type saying what the type is, shown to the classifier so it can tell look-alike types apart. Distinct from *field* descriptions, which guide metadata extraction.
 - **Outgoing invoice**: a sales invoice a business creates for its own customers. On approval it is delivered as an **outgoing invoice draft** to the invoicing system (efoy). Its metadata carries the customer and detailed line items.
 - **Incoming invoice**: an invoice a business receives from a supplier; distinct from outgoing invoices.
 - **Metadata**: the extracted, validated fields for a document of a given type.
 - **Extracted text**: the raw OCR/text content pulled from a document; feeds classification, metadata, and summary. Stored but not surfaced for review or search.
 - **Organization** (org): the authenticated user's tenant. Derived exclusively from the truAuth identity (a session cookie or an API key acting as its owner); never caller-supplied. All data is stored per-org.
 - **Submitter**: the authenticated user who submitted a document (their name, falling back to email). Derived from identity, not caller-claimed.
+
+## Business context
+- **Business context**: free-text instructions per org describing the org's business (business name, customers, vendors, terminology, quirks), injected into every LLM call to sharpen classification, metadata extraction, and summaries. Edited by admins; distinct from *Organization*, which is the tenant identity itself.
+- **Business name**: the trading name of the org's business. It is system-owned: sourced from truAuth's `orgName` and cached in the platform; admins do not set it, but the free-text business context can add names (e.g. trade names, aliases) that elaborate on it.
 
 ## Authentication
 - **Credential**: a truAuth session cookie or an API key. Both resolve to the same authenticated user and their organization. All API routes authenticate through truAuth; there is no shared service key.

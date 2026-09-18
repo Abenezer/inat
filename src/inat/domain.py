@@ -109,10 +109,13 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 type=DocFieldType.string,
                 label="Customer TIN",
                 description=(
-                    "The customer's Tax Identification Number (TIN). It is exactly 10 digits: "
+                    "The customer's Tax Identification Number (TIN) on this invoice — "
+                    "always look for it (labels like TIN, Tax ID, VAT No. or tax number, "
+                    "often near the customer name, header, or footer). It is exactly 10 digits: "
                     "digits only, no letters, spaces, dashes or other characters. If the printed "
                     "value contains stray characters (e.g. an 'O' or 'U' standing in for '0'), "
-                    "normalize them to the correct digits."
+                    "normalize them to the correct digits. Leave null when not printed — "
+                    "never invent one."
                 ),
                 pattern=r"^\d{10}$",
             ),
@@ -153,7 +156,10 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "Every line on the invoice, in order: what was sold (description), how many "
                     "(quantity), the unit price before VAT (unitPrice), the VAT rate as a decimal "
                     "(vatRate: 0.15 for 15% VAT, 0 for exempt) and the line subtotal before VAT "
-                    "(amount). Include all lines, do not merge them."
+                    "(amount). For description, prefer the matching Business-context Product name "
+                    "when the printed text clearly refers to it (fixing OCR spelling/casing); "
+                    "otherwise copy verbatim — line items are not limited to the catalog. "
+                    "Include all lines, do not merge them."
                 ),
             ),
         ],

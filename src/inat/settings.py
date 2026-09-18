@@ -14,6 +14,12 @@ BUSINESS_CONTEXT_TEMPLATE = """# Business context — what the AI should know ab
 # Suppliers and their abbreviations, e.g.
 #   DMS = Example Medical Supplies
 
+## Products
+# Products/services we sell, to sharpen line-item descriptions, e.g.
+
+# Line items are not limited to this list — use the printed wording
+# verbatim when nothing in the list matches.
+
 ## Notes
 # Anything else that helps: terminology, numbering styles, document quirks.
 """

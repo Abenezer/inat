@@ -17,7 +17,12 @@ _TYPE_MAP: dict[DocFieldType, type] = {
 
 class InvoiceLineItem(BaseModel):
     description: str = Field(
-        ..., description="Name of the product or service, exactly as printed on the line."
+        ...,
+        description=(
+            "Line-item description: prefer the matching Business-context Product name "
+            "when the printed text clearly refers to it (fixing OCR spelling/casing); "
+            "otherwise copy verbatim. Line items are not limited to the catalog."
+        ),
     )
     quantity: Decimal = Field(
         ..., gt=0, description="Number of units on this line (must be greater than zero)."

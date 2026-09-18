@@ -28,7 +28,13 @@ CLASSIFY_SYSTEM = (
 )
 METADATA_SYSTEM = (
     "Extract the requested structured fields from the document text. "
-    "Use only values present in the text. Return exactly the requested fields as JSON."
+    "Use only values present in the text. Return exactly the requested fields as JSON. "
+    "When Business context lists known Products, match each line-item description to the "
+    "closest catalog entry when the text clearly refers to it (fixing OCR spelling/casing), "
+    "but keep the printed wording when nothing matches — line items are not limited to the catalog. "
+    "If the document is an invoice, always search the full text for the counterparty TIN "
+    "(labels like TIN, Tax ID, VAT No. or tax number, often near the customer/supplier name, "
+    "header, or footer); fill it when printed, otherwise leave it null — never invent one."
 )
 SUMMARY_SYSTEM = (
     "Write a concise, human-readable 2-4 sentence summary of the document "

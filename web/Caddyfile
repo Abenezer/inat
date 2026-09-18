@@ -25,33 +25,39 @@
 inat.truwrk.lo {
 	tls internal
 
+	# Landing page → review queue. Site-level 3-arg redir (matcher/to/code):
+	# NOTE: `redir <to> <code>` inside a handle{} misparses — the first arg
+	# is taken as another matcher (result: Location "permanent", dead route).
+	redir / /review/ permanent
+
 	# Backend API
 	handle /v1/* {
 		reverse_proxy 127.0.0.1:8000
 	}
 
-	# Review remote (Rspack dev :8093; swap for dist in production, see below)
-	handle /review/* {
+	# Review remote (Rspack dev :8093; swap for dist in production, see below).
+	# Single handle: `*` matches the empty suffix too, so /review, /review/
+	# and /review/<client-route> all land here. (Caddy sorts handles
+	# longest-first, so exact+wildcard pairs can't be ordered reliably and
+	# `/x/*` does NOT match bare `/x` — hence one `/x*` handle, no redirs.)
+	handle /review* {
 		reverse_proxy 127.0.0.1:8093
 	}
 
 	# Admin remote (Rspack dev :8094; swap for dist in production, see below)
-	handle /admin/* {
+	handle /admin* {
 		reverse_proxy 127.0.0.1:8094
 	}
 
-	# HMR sockets, one per dev server (see webSocketServer.path in rspack.config.ts)
-	handle /ws {
+	# HMR sockets, one per dev server (see webSocketServer.path in rspack.config.ts).
+	# The clients open exactly /ws and /admin-ws; `*` covers those plus any
+	# trailing form. Overlap (/admin* also matches /admin-ws*) is harmless:
+	# both proxy to :8094.
+	handle /ws* {
 		reverse_proxy 127.0.0.1:8093
 	}
-
-	handle /admin-ws/* {
+	handle /admin-ws* {
 		reverse_proxy 127.0.0.1:8094
-	}
-
-	# Landing page → review queue
-	handle / {
-		redir /review/ permanent
 	}
 
 	# PRODUCTION: replace the two dev handles above with one static root:

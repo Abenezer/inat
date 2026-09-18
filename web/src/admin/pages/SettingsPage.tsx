@@ -62,7 +62,7 @@ export function SettingsPage() {
             <label className="label"><span className="label-text">Business context</span></label>
             <textarea
               className="textarea textarea-bordered w-full min-h-40 text-sm"
-              placeholder={template || "Business name, customers, vendors, terminology…"}
+              placeholder={template || "Business name, customers, vendors, products, terminology…"}
               value={context}
               disabled={busy}
               onChange={(e) => setContext(e.target.value)}

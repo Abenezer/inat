@@ -17,5 +17,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "rspack.config.ts", "module-federation.config.ts"]
+  "include": ["src", "rspack.config.ts", "module-federation.config.ts", "review.html", "admin.html"]
 }

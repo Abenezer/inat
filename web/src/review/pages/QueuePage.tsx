@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ApiError, listDocuments } from "../lib/api";
-import type { DocumentStatus, QueueEntry } from "../lib/types";
+import { ApiError, listDocuments } from "../../lib/api";
+import type { DocumentStatus, QueueEntry } from "../../lib/types";
 
 const TABS: { key: DocumentStatus; label: string; icon: string }[] = [
   { key: "PendingReview", label: "Pending review", icon: "🕓" },
@@ -131,7 +131,7 @@ export function QueuePage() {
                       </span>
                     </td>
                     <td>
-                      <Link to={`/review/${doc.documentId}`} className="btn btn-primary btn-sm">
+                      <Link to={`/${doc.documentId}`} className="btn btn-primary btn-sm">
                         Review
                       </Link>
                     </td>

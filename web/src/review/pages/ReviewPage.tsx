@@ -10,8 +10,8 @@ import {
   listDocumentTypes,
   reject,
   retryDispatch,
-} from "../lib/api";
-import type { AuditEvent, DocumentType, ReviewDocument } from "../lib/types";
+} from "../../lib/api";
+import type { AuditEvent, DocumentType, ReviewDocument } from "../../lib/types";
 import { MetadataForm } from "./MetadataForm";
 
 export function ReviewPage() {

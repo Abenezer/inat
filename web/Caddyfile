@@ -1,18 +1,25 @@
 # in@ — paste-ready blocks for /etc/caddy/Caddyfile (systemd caddy on the host).
 #
-# DEV SETUP (current): Caddy fronts the Rspack dev server (:8093) — HMR over
+# Two independent Module Federation remotes behind one domain:
+#   https://inat.truwrk.lo/review/* → review app (inat_review, :8093 in dev)
+#   https://inat.truwrk.lo/admin/*  → admin app (inat_admin, :8094 in dev)
+#   /v1/* → FastAPI backend (:8000) — all API calls.
+# A future MF host can consume /review/remoteEntry.js and
+# /admin/remoteEntry.js without changes here.
+#
+# DEV SETUP (current): Caddy fronts the Rspack dev servers — HMR over
 # HTTPS, no rebuilds. The browser only ever talks to https://inat.truwrk.lo.
 #
-# Path contract (matches web/src/lib/api.ts and the dev-server proxy):
+# Path contract (matches web/src/{review,admin} basenames and lib/api.ts):
 #   /v1/*          → FastAPI backend (:8000) — all API calls, including
 #                    review data/actions which live under /v1/review/*.
-#   anything else  → the Rspack dev server (:8093). /review/{id} is a
-#                    client-side route served by the dev server's
-#                    historyApiFallback, so deep links work.
+#   /review/*      → review dev server (:8093). /review/{docId} is a
+#                    client-side route served by historyApiFallback.
+#   /admin/*       → admin dev server (:8094). Client-side routes likewise.
+#   /              → redirect to /review/ (review queue is the landing page).
 #
 # truAuth's session cookie is set on .truwrk.lo (parent domain), so the browser
 # presents it to inat.truwrk.lo automatically — no cookie handling in Caddy.
-# Caddy proxies the dev server's HMR websocket (/ws) transparently.
 
 # ---------- 1. Standalone app (replaces the existing inat.truwrk.lo block) --
 inat.truwrk.lo {
@@ -23,27 +30,55 @@ inat.truwrk.lo {
 		reverse_proxy 127.0.0.1:8000
 	}
 
-	# Rspack dev server (HMR); swap for dist in production:
-	#   root * /path/to/in@/web/dist
-	#   try_files {path} /index.html
-	#   file_server
-	handle {
+	# Review remote (Rspack dev :8093; swap for dist in production, see below)
+	handle /review/* {
 		reverse_proxy 127.0.0.1:8093
 	}
+
+	# Admin remote (Rspack dev :8094; swap for dist in production, see below)
+	handle /admin/* {
+		reverse_proxy 127.0.0.1:8094
+	}
+
+	# HMR sockets, one per dev server (see webSocketServer.path in rspack.config.ts)
+	handle /ws {
+		reverse_proxy 127.0.0.1:8093
+	}
+
+	handle /admin-ws/* {
+		reverse_proxy 127.0.0.1:8094
+	}
+
+	# Landing page → review queue
+	handle / {
+		redir /review/ permanent
+	}
+
+	# PRODUCTION: replace the two dev handles above with one static root:
+	#   root * /path/to/in@/web/dist
+	#   handle /review/* { try_files {path} /review/index.html; file_server }
+	#   handle /admin/*  { try_files {path} /admin/index.html;  file_server }
+	# (or keep the single nginx web container on :8084 and reverse_proxy to
+	# it — it already serves /review/ + /admin/ with SPA fallbacks.)
 }
 
-# ---------- 2. Remote under the shell (add inside the my.truwrk.lo block) ---
-# For when the MF shell consumes in@ as a remote, next to the other remotes:
+# ---------- 2. Remotes under a future shell (add inside my.truwrk.lo) -------
+# For when an MF host consumes in@ as remotes, next to the other remotes:
 #
 #	my.truwrk.lo {
 #		...
-#		handle_path /inat-app/* {
+#		handle_path /inat-review/* {
 #			reverse_proxy 127.0.0.1:8093
+#		}
+#		handle_path /inat-admin/* {
+#			reverse_proxy 127.0.0.1:8094
 #		}
 #	}
 #
-# handle_path strips /inat-app, so the remote's own asset paths (runtime
-# publicPath "auto" derives from the remoteEntry.js URL) resolve correctly.
+# handle_path strips the prefix, so each remote's own asset paths (runtime
+# publicPath "/review/" or "/admin/") need to be re-pointed at the shell
+# mount point when the host is built — or serve the remotes path-preserving
+# (handle, not handle_path) under /review/* and /admin/* on the shell too.
 # A separate backend proxy is NOT needed there: the shell forwards /v1/* to
 # inat's backend the same way it forwards its own API paths — or mount the
 # inat backend under the shell's API prefix when you build the host.

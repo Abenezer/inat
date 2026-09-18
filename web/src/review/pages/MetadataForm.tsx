@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { DocField, LineItem } from "../lib/types";
+import type { DocField, LineItem } from "../../lib/types";
 
 const LINE_ITEM_KEYS = ["description", "quantity", "unitPrice", "vatRate", "amount"] as const;
 

@@ -1,6 +1,6 @@
 # Production stack for in@ — deployed to /opt/inat by .github/workflows/ci-cd.yml.
 #
-# Infra: a dedicated Mongo runs here. Redis and RustFS are shared services
+# Infra: dedicated Mongo and Redis run here. RustFS is a shared service
 # already running on the external `truwrk` docker network (reached by name).
 name: inat
 
@@ -12,6 +12,19 @@ services:
       - mongo_data:/data/db
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - truwrk
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -49,6 +62,8 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - truwrk
 
@@ -59,6 +74,8 @@ services:
     environment: *app_env
     depends_on:
       mongo:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     networks:
       - truwrk
@@ -76,6 +93,7 @@ services:
 
 volumes:
   mongo_data:
+  redis_data:
 
 networks:
   truwrk:

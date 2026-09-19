@@ -78,6 +78,11 @@ function makeConfig(app: App) {
       uniqueName: name,
       publicPath: `/${app}/`,
       path: path.resolve(__dirname, "dist", app),
+      // Content-hash the entry assets so a deploy never leaves a browser
+      // running a stale bundle (remoteEntry.js stays fixed — it is the
+      // module-federation entry a host loads by name).
+      filename: "[name].[contenthash:8].js",
+      cssFilename: "[name].[contenthash:8].css",
     },
     experiments: {
       css: true,

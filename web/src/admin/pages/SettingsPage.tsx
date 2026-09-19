@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../../lib/api";
 import { getSettings, updateSettings, type StorageSettings } from "../../lib/adminApi";
 
+const CHANNEL_OPTIONS = ["TELEGRAM", "EMAIL", "SMS"] as const;
+const DEFAULT_CHANNELS = ["TELEGRAM", "EMAIL"];
+
 const EMPTY_STORAGE: StorageSettings = {
   enabled: false,
   bucket: "",
@@ -15,6 +18,7 @@ const EMPTY_STORAGE: StorageSettings = {
 
 export function SettingsPage() {
   const [phone, setPhone] = useState("");
+  const [channels, setChannels] = useState<string[]>(DEFAULT_CHANNELS);
   const [context, setContext] = useState("");
   const [template, setTemplate] = useState("");
   const [storage, setStorage] = useState<StorageSettings>(EMPTY_STORAGE);
@@ -30,6 +34,7 @@ export function SettingsPage() {
       try {
         const s = await getSettings();
         setPhone(s.notificationPhone ?? "");
+        setChannels(s.notificationChannels ?? DEFAULT_CHANNELS);
         setContext(s.businessContext ?? "");
         setTemplate(s.businessContextTemplate ?? "");
         setStorage(s.storage ?? EMPTY_STORAGE);
@@ -44,12 +49,18 @@ export function SettingsPage() {
   const update = (patch: Partial<StorageSettings>) =>
     setStorage((prev) => ({ ...prev, ...patch }));
 
+  const toggleChannel = (channel: string, on: boolean) =>
+    setChannels((prev) =>
+      on ? [...prev.filter((c) => c !== channel), channel] : prev.filter((c) => c !== channel),
+    );
+
   const save = async () => {
     setBusy(true);
     setMessage(null);
     try {
       const saved = await updateSettings({
         notificationPhone: phone,
+        notificationChannels: channels,
         businessContext: context,
         storage: storage.enabled
           ? {
@@ -95,6 +106,26 @@ export function SettingsPage() {
             <label className="label"><span className="label-text">notificationPhone (catchId)</span></label>
             <input className="input input-bordered w-full" placeholder="+2519…" value={phone} disabled={busy} onChange={(e) => setPhone(e.target.value)} />
             <p className="text-xs text-base-content/60 mt-1">Receives ReviewRequested / dispatch notifications via catch.</p>
+          </div>
+          <div className="form-control">
+            <label className="label"><span className="label-text">Notification channels</span></label>
+            <div className="flex flex-wrap gap-6">
+              {CHANNEL_OPTIONS.map((channel) => (
+                <label key={channel} className="label cursor-pointer justify-start gap-3">
+                  <input
+                    type="checkbox"
+                    className="checkbox checkbox-sm"
+                    checked={channels.includes(channel)}
+                    disabled={busy}
+                    onChange={(e) => toggleChannel(channel, e.target.checked)}
+                  />
+                  <span className="label-text">{channel}</span>
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-base-content/60 mt-1">
+              Where catch delivers messages. With none selected, no messages are sent.
+            </p>
           </div>
           <div className="form-control">
             <label className="label"><span className="label-text">Business context</span></label>

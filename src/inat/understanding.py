@@ -212,7 +212,8 @@ class UnderstandingService:
         await push_audit(self._mongo, doc.id, doc.org_id, "ReviewRequested")
         settings = await self._settings.get(doc.org_id)
         phone = settings["notificationPhone"]
-        if not phone:
+        channels = settings["notificationChannels"]
+        if not phone or not channels:
             return
         try:
             await self._notifier.send(
@@ -220,6 +221,7 @@ class UnderstandingService:
                 recipient=phone,
                 content=_review_card(doc, classification, metadata, summary),
                 action_url=f"{self._review_base_url}/review/{doc.id}",
+                channels=channels,
             )
         except HTTPError as exc:
             logger.warning("review notification failed for %s: %s", doc.id, exc)

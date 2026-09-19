@@ -51,34 +51,57 @@ def _received_time(doc: Document) -> str:
 async def create_document(
     container: Annotated[Container, Depends(get_container)],
     auth: Annotated[AuthContext, Depends(get_auth_context)],
-    file: Annotated[UploadFile, File()],
+    file: Annotated[UploadFile | None, File()] = None,
+    files: Annotated[list[UploadFile] | None, File()] = None,
     idempotency_key: Annotated[str | None, Form(alias="idempotencyKey")] = None,
     text: Annotated[str | None, Form()] = None,
-) -> dict[str, str]:
-    if not _is_supported(file.filename or "", file.content_type or ""):
-        raise HTTPException(
-            status_code=415, detail="unsupported file type; use PDF, JPEG, PNG, or TIFF"
+) -> dict[str, Any]:
+    uploads = ([file] if file is not None else []) + list(files or [])
+    if not uploads:
+        raise HTTPException(status_code=400, detail="at least one file is required")
+
+    payloads: list[tuple[UploadFile, bytes]] = []
+    for upload in uploads:
+        if not _is_supported(upload.filename or "", upload.content_type or ""):
+            raise HTTPException(
+                status_code=415,
+                detail="unsupported file type; use PDF, JPEG, PNG, or TIFF",
+            )
+        data = await upload.read(container.config.max_file_size_bytes + 1)
+        if len(data) > container.config.max_file_size_bytes:
+            limit_mb = container.config.max_file_size_bytes // (1024 * 1024)
+            raise HTTPException(
+                status_code=413, detail=f"file exceeds the {limit_mb} MB size limit"
+            )
+        payloads.append((upload, data))
+
+    batch = len(payloads) > 1
+    documents: list[dict[str, str]] = []
+    for index, (upload, data) in enumerate(payloads):
+        key = _file_key(idempotency_key, index, batch=batch)
+        result = await container.intake.submit(
+            org_id=auth.org_id,
+            submitter=auth.name or auth.email,
+            filename=upload.filename or "document",
+            content_type=upload.content_type or "",
+            data=data,
+            idempotency_key=key,
+            text=text,
         )
+        documents.append(
+            {
+                "documentId": result.document_id,
+                "docNumber": result.doc_number,
+                "status": result.status,
+            }
+        )
+    return {"documents": documents, **documents[0]}
 
-    data = await file.read(container.config.max_file_size_bytes + 1)
-    if len(data) > container.config.max_file_size_bytes:
-        limit_mb = container.config.max_file_size_bytes // (1024 * 1024)
-        raise HTTPException(status_code=413, detail=f"file exceeds the {limit_mb} MB size limit")
 
-    result = await container.intake.submit(
-        org_id=auth.org_id,
-        submitter=auth.name or auth.email,
-        filename=file.filename or "document",
-        content_type=file.content_type or "",
-        data=data,
-        idempotency_key=idempotency_key,
-        text=text,
-    )
-    return {
-        "documentId": result.document_id,
-        "docNumber": result.doc_number,
-        "status": result.status,
-    }
+def _file_key(idempotency_key: str | None, index: int, *, batch: bool) -> str | None:
+    if idempotency_key is None:
+        return None
+    return f"{idempotency_key}:{index}" if batch else idempotency_key
 
 
 def _is_supported(filename: str, content_type: str) -> bool:

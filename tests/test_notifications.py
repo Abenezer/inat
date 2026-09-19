@@ -65,7 +65,21 @@ async def test_pending_review_triggers_review_notification(client, container) ->
     assert "Confidence: 95%" in message["content"]
     assert "supplierName: fake-value" in message["content"]
     assert "Summary: fake-llm-response" in message["content"]
+    assert message["channels"] == ["TELEGRAM", "EMAIL"]
     assert message["action_url"] == f"http://localhost:8000/review/{stored['_id']}"
+
+
+async def test_no_channels_does_not_notify(client, container) -> None:
+    await _as_admin(container)
+    resp = await client.put(
+        "/v1/settings",
+        json={"notificationPhone": "+TENANT-branch", "notificationChannels": []},
+        headers={"Cookie": "session=abc"},
+    )
+    assert resp.status_code == 200
+    await _process_invoice(client, container)
+
+    assert container.notifier.messages == []
 
 
 async def test_no_notification_phone_does_not_fail_pipeline(client, container) -> None:

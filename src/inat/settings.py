@@ -6,6 +6,9 @@ from inat.storage import StorageConfig, StorageConfigChecker, check_storage_conf
 
 BUSINESS_CONTEXT_MAX_LENGTH = 4000
 
+NOTIFICATION_CHANNELS: tuple[str, ...] = ("EMAIL", "TELEGRAM", "SMS")
+DEFAULT_NOTIFICATION_CHANNELS: tuple[str, ...] = ("TELEGRAM", "EMAIL")
+
 BUSINESS_CONTEXT_TEMPLATE = """# Business context — what the AI should know about our business.
 # This text is given to the AI that classifies documents, extracts their
 # fields, and writes summaries. Free text — edit freely, remove these guides.
@@ -62,6 +65,12 @@ def _storage_payload(raw: Any) -> dict[str, Any]:
     }
 
 
+def _channels(data: dict[str, Any]) -> list[str]:
+    if "notificationChannels" not in data:
+        return list(DEFAULT_NOTIFICATION_CHANNELS)
+    return [str(channel) for channel in (data.get("notificationChannels") or [])]
+
+
 class SettingsService:
     def __init__(
         self, *, mongo: Mongo, check_storage: StorageConfigChecker = check_storage_config
@@ -77,6 +86,7 @@ class SettingsService:
         business_context = data.get("businessContext") or ""
         return {
             "notificationPhone": data.get("notificationPhone", ""),
+            "notificationChannels": _channels(data),
             "businessContext": business_context or BUSINESS_CONTEXT_TEMPLATE,
             "businessContextTemplate": BUSINESS_CONTEXT_TEMPLATE,
             "storage": _storage_payload(data.get("storage_config")),
@@ -93,9 +103,17 @@ class SettingsService:
         notification_phone: str,
         business_context: str | None = None,
         storage: StorageUpdate | None = None,
+        notification_channels: list[str] | None = None,
     ) -> dict[str, Any]:
         set_fields: dict[str, Any] = {"notificationPhone": notification_phone}
         unset_fields: dict[str, str] = {}
+        if notification_channels is not None:
+            invalid = [c for c in notification_channels if c not in NOTIFICATION_CHANNELS]
+            if invalid:
+                raise SettingsError(
+                    f"unknown notification channel(s): {', '.join(invalid)}"
+                )
+            set_fields["notificationChannels"] = list(notification_channels)
         if business_context is not None:
             if business_context.strip():
                 set_fields["businessContext"] = business_context

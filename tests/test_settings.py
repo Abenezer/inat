@@ -28,9 +28,58 @@ async def test_get_settings_returns_template_when_unset(client) -> None:
     assert resp.status_code == 200
     body = resp.json()
     assert body["notificationPhone"] == ""
+    assert body["notificationChannels"] == ["TELEGRAM", "EMAIL"]
     assert body["businessContext"] == body["businessContextTemplate"]
     assert "Customers" in body["businessContextTemplate"]
     assert "Vendors" in body["businessContextTemplate"]
+
+
+async def test_put_stores_notification_channels(client) -> None:
+    resp = await client.put(
+        "/v1/settings",
+        json={
+            "notificationPhone": "+251911111111",
+            "notificationChannels": ["EMAIL", "SMS"],
+        },
+        headers=KEYS,
+    )
+    assert resp.status_code == 200
+    assert resp.json()["notificationChannels"] == ["EMAIL", "SMS"]
+    assert (await get_settings(client)).json()["notificationChannels"] == ["EMAIL", "SMS"]
+
+
+async def test_put_empty_channels_means_messaging_off(client) -> None:
+    resp = await client.put(
+        "/v1/settings",
+        json={"notificationPhone": "+251911111111", "notificationChannels": []},
+        headers=KEYS,
+    )
+    assert resp.status_code == 200
+    assert resp.json()["notificationChannels"] == []
+
+
+async def test_put_omitted_channels_keeps_default(client) -> None:
+    await client.put(
+        "/v1/settings",
+        json={"notificationPhone": "+251911111111", "notificationChannels": ["SMS"]},
+        headers=KEYS,
+    )
+    resp = await client.put(
+        "/v1/settings",
+        json={"notificationPhone": "+251911111111"},
+        headers=KEYS,
+    )
+    assert resp.status_code == 200
+    assert resp.json()["notificationChannels"] == ["SMS"]
+
+
+async def test_put_rejects_unknown_channel(client) -> None:
+    resp = await client.put(
+        "/v1/settings",
+        json={"notificationPhone": "+251911111111", "notificationChannels": ["WHATSAPP"]},
+        headers=KEYS,
+    )
+    assert resp.status_code == 422
 
 
 async def test_put_stores_and_returns_business_context(client, container) -> None:

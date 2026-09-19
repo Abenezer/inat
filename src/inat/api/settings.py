@@ -1,11 +1,16 @@
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from inat.deps import Container, get_container, require_admin
 from inat.ports import AuthContext
-from inat.settings import BUSINESS_CONTEXT_MAX_LENGTH, SettingsError, StorageUpdate
+from inat.settings import (
+    BUSINESS_CONTEXT_MAX_LENGTH,
+    NOTIFICATION_CHANNELS,
+    SettingsError,
+    StorageUpdate,
+)
 from inat.storage import StorageConfig
 
 router = APIRouter(prefix="/v1")
@@ -28,10 +33,21 @@ class StorageSettingsUpdate(BaseModel):
 
 class SettingsUpdate(BaseModel):
     notification_phone: str = Field(..., alias="notificationPhone")
+    notification_channels: list[str] | None = Field(None, alias="notificationChannels")
     business_context: str | None = Field(
         None, alias="businessContext", max_length=BUSINESS_CONTEXT_MAX_LENGTH
     )
     storage: StorageSettingsUpdate | None = None
+
+    @field_validator("notification_channels")
+    @classmethod
+    def _known_channels(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        unknown = [c for c in value if c not in NOTIFICATION_CHANNELS]
+        if unknown:
+            raise ValueError(f"unknown notification channel(s): {', '.join(unknown)}")
+        return value
 
 
 @router.get("/settings")
@@ -65,7 +81,11 @@ async def update_settings(
         storage = StorageUpdate(enabled=body.storage.enabled, config=config)
     try:
         return await container.settings.update(
-            auth.org_id, body.notification_phone, body.business_context, storage
+            auth.org_id,
+            body.notification_phone,
+            body.business_context,
+            storage,
+            body.notification_channels,
         )
     except SettingsError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

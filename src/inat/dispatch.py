@@ -132,7 +132,7 @@ class DispatchService:
             "orgId": org_id,
             "fileUrl": file_url,
         }
-        requests = [
+        requests: list[dict[str, Any]] = [
             {
                 "connector": target.name,
                 "url": target.url,
@@ -225,12 +225,14 @@ class DispatchService:
         )
 
     async def _notify(self, doc: Document, content: str) -> None:
-        phone = (await self.settings.get(doc.org_id))["notificationPhone"]
-        if not phone:
+        settings = await self.settings.get(doc.org_id)
+        phone = settings["notificationPhone"]
+        channels = settings["notificationChannels"]
+        if not phone or not channels:
             return
         try:
             await self.notifier.send(
-                org_id=doc.org_id, recipient=phone, content=content
+                org_id=doc.org_id, recipient=phone, content=content, channels=channels
             )
         except HTTPError as exc:
             logger.warning("dispatch notification failed for %s: %s", doc.id, exc)

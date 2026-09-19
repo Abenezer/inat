@@ -2,6 +2,20 @@
 from tests.helpers import multipart, submit
 
 
+def _batch(*names: str) -> list[tuple[str, tuple[str, bytes, str]]]:
+    return [
+        ("files", (name, f"%PDF-1.4 {name}".encode(), "application/pdf"))
+        for name in names
+    ]
+
+
+async def _post_batch(client, files, key: str | None = None):
+    form = {"idempotencyKey": key} if key else {}
+    return await client.post(
+        "/v1/documents", data=form, files=files, headers={"X-Api-Key": "key_test"}
+    )
+
+
 async def test_valid_submission_returns_202_with_received_status(client, container) -> None:
     resp = await submit(client, container)
     assert resp.status_code == 202
@@ -90,6 +104,46 @@ async def test_mislabeled_image_sniffs_real_content_type(client, container) -> N
         {"_id": resp.json()["documentId"]}
     )
     assert doc["content_type"] == "image/png"
+
+
+async def test_multiple_files_each_get_their_own_document(client, container) -> None:
+    resp = await _post_batch(client, _batch("a.pdf", "b.pdf"), key="batch-1")
+    assert resp.status_code == 202
+
+    body = resp.json()
+    documents = body["documents"]
+    assert len(documents) == 2
+    assert len({d["documentId"] for d in documents}) == 2
+    assert len({d["docNumber"] for d in documents}) == 2
+    assert body["documentId"] == documents[0]["documentId"]
+
+    assert await container.mongo.documents("org-cdt").count_documents({}) == 2
+    keys = sorted(
+        [d["idempotency_key"] async for d in container.mongo.documents("org-cdt").find({})]
+    )
+    assert keys == ["batch-1:0", "batch-1:1"]
+
+
+async def test_batch_idempotency_replays_whole_batch(client, container) -> None:
+    first = await _post_batch(client, _batch("a.pdf", "b.pdf"), key="batch-2")
+    second = await _post_batch(client, _batch("a.pdf", "b.pdf"), key="batch-2")
+    assert first.status_code == 202 and second.status_code == 202
+    assert [d["documentId"] for d in first.json()["documents"]] == [
+        d["documentId"] for d in second.json()["documents"]
+    ]
+    assert await container.mongo.documents("org-cdt").count_documents({}) == 2
+
+
+async def test_batch_rejects_unsupported_file(client, container) -> None:
+    files = _batch("a.pdf") + [("files", ("z.zip", b"PK", "application/zip"))]
+    resp = await _post_batch(client, files)
+    assert resp.status_code == 415
+    assert await container.mongo.documents("org-cdt").count_documents({}) == 0
+
+
+async def test_no_files_rejected(client, container) -> None:
+    resp = await _post_batch(client, [])
+    assert resp.status_code == 400
 
 
 async def test_storage_failure_leaves_no_document(config) -> None:

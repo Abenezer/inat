@@ -61,6 +61,7 @@ export interface StorageConfigInput {
 
 export interface Settings {
   notificationPhone: string;
+  notificationChannels: string[];
   businessContext: string;
   businessContextTemplate?: string;
   storage: StorageSettings;
@@ -116,6 +117,7 @@ export function getSettings(): Promise<Settings> {
 
 export function updateSettings(body: {
   notificationPhone: string;
+  notificationChannels?: string[];
   businessContext?: string;
   storage?: { enabled: boolean; config?: StorageConfigInput };
 }): Promise<Settings> {

@@ -11,7 +11,13 @@ class CatchNotifier:
         self._transport = transport
 
     async def send(
-        self, *, org_id: str, recipient: str, content: str, action_url: str | None = None
+        self,
+        *,
+        org_id: str,
+        recipient: str,
+        content: str,
+        action_url: str | None = None,
+        channels: list[str] | None = None,
     ) -> None:
         payload: dict = {
             "organizationId": org_id,
@@ -19,6 +25,8 @@ class CatchNotifier:
             "recipient": _recipient(recipient),
             "content": content,
         }
+        if channels is not None:
+            payload["channels"] = channels
         if action_url:
             payload["actions"] = [{"text": "Review", "url": action_url}]
         async with httpx.AsyncClient(transport=self._transport) as client:

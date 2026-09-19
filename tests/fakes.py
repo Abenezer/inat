@@ -145,10 +145,22 @@ class FakeNotifier:
         self.messages: list[dict] = []
 
     async def send(
-        self, *, org_id: str, recipient: str, content: str, action_url: str | None = None
+        self,
+        *,
+        org_id: str,
+        recipient: str,
+        content: str,
+        action_url: str | None = None,
+        channels: list[str] | None = None,
     ) -> None:
         self.messages.append(
-            {"org_id": org_id, "recipient": recipient, "content": content, "action_url": action_url}
+            {
+                "org_id": org_id,
+                "recipient": recipient,
+                "content": content,
+                "action_url": action_url,
+                "channels": channels,
+            }
         )
 
 

@@ -65,7 +65,13 @@ class StorageClient(Protocol):
 
 class Notifier(Protocol):
     async def send(
-        self, *, org_id: str, recipient: str, content: str, action_url: str | None = None
+        self,
+        *,
+        org_id: str,
+        recipient: str,
+        content: str,
+        action_url: str | None = None,
+        channels: list[str] | None = None,
     ) -> None: ...
 
 

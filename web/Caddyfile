@@ -68,7 +68,27 @@ inat.truwrk.lo {
 	# it — it already serves /review/ + /admin/ with SPA fallbacks.)
 }
 
-# ---------- 2. Remotes under a future shell (add inside my.truwrk.lo) -------
+# ---------- 2. Production (paste into the server's /etc/caddy/Caddyfile) ---
+# Static dist served by the `web` compose service (nginx on :8084, per
+# docker-compose.prod.yml); API by the `api` service (:8010). No dev
+# servers, no HMR. Real TLS via Let's Encrypt (no `tls internal`).
+#
+# in.truwrk.com {
+# 	# Backend API
+# 	handle /v1/* {
+# 		reverse_proxy 127.0.0.1:8010
+# 	}
+#
+# 	# Everything else → nginx: `/` redirects to /review/, and
+# 	# /review/* + /admin/* get SPA fallbacks (see web/nginx.conf).
+# 	handle {
+# 		reverse_proxy 127.0.0.1:8084
+# 	}
+# }
+#
+# After editing: sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+
+# ---------- 3. Remotes under a future shell (add inside my.truwrk.lo) -------
 # For when an MF host consumes in@ as remotes, next to the other remotes:
 #
 #	my.truwrk.lo {

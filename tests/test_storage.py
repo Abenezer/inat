@@ -14,6 +14,7 @@ from inat.storage import (
     SettingsStorageResolver,
     StorageConfig,
     StorageError,
+    check_storage_config,
     object_key,
 )
 
@@ -154,3 +155,12 @@ async def test_large_body_survives_client_close(s3_storage) -> None:
     )
 
     assert await s3_storage.get_object(org_id="org-cdt", object_key=key) == data
+
+
+async def test_check_storage_config_accepts_usable_bucket(storage_endpoint: str) -> None:
+    await check_storage_config(_config(storage_endpoint, "documents"))
+
+
+async def test_check_storage_config_rejects_missing_bucket(storage_endpoint: str) -> None:
+    with pytest.raises(StorageError, match="does-not-exist"):
+        await check_storage_config(_config(storage_endpoint, "does-not-exist"))

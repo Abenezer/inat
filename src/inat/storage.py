@@ -2,7 +2,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol, TypeVar
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import aioboto3
 from botocore.config import Config as BotocoreConfig
@@ -16,6 +16,26 @@ _T = TypeVar("_T")
 
 class StorageConfigResolver(Protocol):
     async def resolve(self, org_id: str) -> "StorageConfig": ...
+
+
+class StorageConfigChecker(Protocol):
+    async def __call__(self, config: "StorageConfig") -> None: ...
+
+
+def _new_session(config: "StorageConfig") -> aioboto3.Session:
+    return aioboto3.Session(
+        aws_access_key_id=config.access_key,
+        aws_secret_access_key=config.secret_key,
+        region_name=config.region,
+    )
+
+
+def _client_for(session: aioboto3.Session, config: "StorageConfig"):
+    url = f"{'https' if config.secure else 'http'}://{config.endpoint}"
+    botocore_config = BotocoreConfig(
+        s3={"addressing_style": "path" if config.path_style else "virtual"}
+    )
+    return session.client("s3", endpoint_url=url, config=botocore_config)
 
 
 @dataclass(frozen=True)
@@ -54,6 +74,16 @@ class SettingsStorageResolver:
 
 
 class S3Storage:
+    """S3-compatible storage that resolves the tenant's config per operation.
+
+    The bucket/endpoint are taken from the tenant's *current* ``storage_config``,
+    not from the document's stored ``file_ref``. Changing a tenant's storage
+    config therefore does not migrate existing objects: old documents keep
+    pointing at their original bucket/endpoint and become unreadable once that
+    storage is gone. This is intentional — tenants switching storage are expected
+    to leave the old bucket behind.
+    """
+
     def __init__(self, resolver: StorageConfigResolver) -> None:
         self._resolver = resolver
         self._sessions: dict[StorageConfig, aioboto3.Session] = {}
@@ -61,20 +91,12 @@ class S3Storage:
     def _session(self, config: StorageConfig) -> aioboto3.Session:
         session = self._sessions.get(config)
         if session is None:
-            session = aioboto3.Session(
-                aws_access_key_id=config.access_key,
-                aws_secret_access_key=config.secret_key,
-                region_name=config.region,
-            )
+            session = _new_session(config)
             self._sessions[config] = session
         return session
 
     def _client(self, config: StorageConfig):
-        url = f"{'https' if config.secure else 'http'}://{config.endpoint}"
-        botocore_config = BotocoreConfig(
-            s3={"addressing_style": "path" if config.path_style else "virtual"}
-        )
-        return self._session(config).client("s3", endpoint_url=url, config=botocore_config)
+        return _client_for(self._session(config), config)
 
     async def _execute(
         self,
@@ -121,3 +143,16 @@ class S3Storage:
             ),
         )
         return url
+
+
+async def check_storage_config(config: StorageConfig) -> None:
+    """Verify a tenant storage config is usable by writing and removing a probe object."""
+    probe_key = f".inat/storage-check/{uuid4()}"
+    try:
+        async with _client_for(_new_session(config), config) as s3:
+            await s3.put_object(Bucket=config.bucket, Key=probe_key, Body=b"")
+            await s3.delete_object(Bucket=config.bucket, Key=probe_key)
+    except (BotoCoreError, ClientError) as exc:
+        raise StorageError(
+            f"could not use endpoint {config.endpoint} bucket {config.bucket}: {exc}"
+        ) from exc

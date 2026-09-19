@@ -107,3 +107,134 @@ async def test_put_without_context_field_keeps_stored_context(client, container)
     )
     assert resp.status_code == 200
     assert resp.json()["businessContext"] == "Vendors: DMS."
+
+
+def _storage_payload(**overrides) -> dict:
+    payload = {
+        "enabled": True,
+        "config": {
+            "bucket": "tenant-bucket",
+            "endpoint": "localhost:9000",
+            "accessKey": "AKIAEXAMPLE",
+            "secretKey": "supersecret",
+            "secure": False,
+            "pathStyle": True,
+        },
+    }
+    payload.update(overrides)
+    return payload
+
+
+async def test_get_reports_storage_disabled_by_default(client) -> None:
+    body = (await get_settings(client)).json()
+    assert body["storage"]["enabled"] is False
+    assert body["storage"]["accessKey"] == ""
+    assert body["storage"]["secretKey"] == ""
+
+
+async def test_put_enables_storage_config_and_masks_secrets(
+    client, container, storage_checker
+) -> None:
+    resp = await client.put(
+        "/v1/settings",
+        json={"notificationPhone": "+251911111111", "storage": _storage_payload()},
+        headers=KEYS,
+    )
+    assert resp.status_code == 200
+    storage = resp.json()["storage"]
+    assert storage["enabled"] is True
+    assert storage["bucket"] == "tenant-bucket"
+    assert storage["endpoint"] == "localhost:9000"
+    assert storage["accessKey"] == "****MPLE"
+    assert storage["secretKey"] == "****cret"
+
+    raw = await container.mongo.tenant_db("org-cdt")["settings"].find_one({"_id": "tenant"})
+    config = raw["storage_config"]
+    assert config["bucket"] == "tenant-bucket"
+    assert config["access_key"] == "AKIAEXAMPLE"
+    assert config["secret_key"] == "supersecret"
+    assert config["path_style"] is True
+    assert len(storage_checker.checked) == 1
+    assert storage_checker.checked[0].endpoint == "localhost:9000"
+
+
+async def test_put_omitted_secrets_keep_stored_credentials(
+    client, container, storage_checker
+) -> None:
+    await client.put(
+        "/v1/settings",
+        json={"notificationPhone": "+251911111111", "storage": _storage_payload()},
+        headers=KEYS,
+    )
+    payload = _storage_payload()
+    payload["config"]["accessKey"] = ""
+    payload["config"]["secretKey"] = ""
+    resp = await client.put(
+        "/v1/settings",
+        json={"notificationPhone": "+251911111111", "storage": payload},
+        headers=KEYS,
+    )
+    assert resp.status_code == 200
+    assert storage_checker.checked[-1].access_key == "AKIAEXAMPLE"
+    assert storage_checker.checked[-1].secret_key == "supersecret"
+
+
+async def test_put_disabling_storage_removes_config(client, container) -> None:
+    await client.put(
+        "/v1/settings",
+        json={"notificationPhone": "+251911111111", "storage": _storage_payload()},
+        headers=KEYS,
+    )
+    resp = await client.put(
+        "/v1/settings",
+        json={
+            "notificationPhone": "+251911111111",
+            "storage": {"enabled": False},
+        },
+        headers=KEYS,
+    )
+    assert resp.status_code == 200
+    assert resp.json()["storage"]["enabled"] is False
+    raw = await container.mongo.tenant_db("org-cdt")["settings"].find_one({"_id": "tenant"})
+    assert "storage_config" not in raw
+
+
+async def test_put_rejects_unreachable_storage(client, container, storage_checker) -> None:
+    storage_checker.error = RuntimeError("connection refused")
+    resp = await client.put(
+        "/v1/settings",
+        json={"notificationPhone": "+251911111111", "storage": _storage_payload()},
+        headers=KEYS,
+    )
+    assert resp.status_code == 422
+    assert "connection refused" in resp.json()["detail"]
+    raw = await container.mongo.tenant_db("org-cdt")["settings"].find_one({"_id": "tenant"})
+    assert "storage_config" not in (raw or {})
+
+
+async def test_put_rejects_enabling_storage_without_secrets(client, container) -> None:
+    payload = _storage_payload()
+    payload["config"]["accessKey"] = ""
+    payload["config"]["secretKey"] = ""
+    resp = await client.put(
+        "/v1/settings",
+        json={"notificationPhone": "+251911111111", "storage": payload},
+        headers=KEYS,
+    )
+    assert resp.status_code == 422
+
+
+async def test_put_without_storage_field_keeps_stored_config(client, container) -> None:
+    await client.put(
+        "/v1/settings",
+        json={"notificationPhone": "+251911111111", "storage": _storage_payload()},
+        headers=KEYS,
+    )
+    resp = await client.put(
+        "/v1/settings",
+        json={"notificationPhone": "+251912222222"},
+        headers=KEYS,
+    )
+    assert resp.status_code == 200
+    assert resp.json()["storage"]["enabled"] is True
+    assert resp.json()["storage"]["bucket"] == "tenant-bucket"

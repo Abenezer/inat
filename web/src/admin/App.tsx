@@ -66,7 +66,7 @@ function AdminHome() {
       {[
         { to: "/connectors", title: "Connectors", body: "Webhook targets per document type: URL, API key, enabled flag." },
         { to: "/types", title: "Document types", body: "System types plus custom types with field-list schemas." },
-        { to: "/settings", title: "Settings", body: "notificationPhone and business context for this tenant." },
+        { to: "/settings", title: "Settings", body: "notificationPhone, business context, and per-tenant S3 storage for this tenant." },
         { to: "/audit", title: "Audit lookup", body: "Per-document audit trail by document ID." },
       ].map((card) => (
         <Link key={card.to} to={card.to} className="card bg-base-100 shadow hover:shadow-lg">

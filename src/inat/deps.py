@@ -25,7 +25,13 @@ from inat.ports import (
     WebhookClient,
 )
 from inat.settings import SettingsService
-from inat.storage import S3Storage, SettingsStorageResolver, StorageConfig
+from inat.storage import (
+    S3Storage,
+    SettingsStorageResolver,
+    StorageConfig,
+    StorageConfigChecker,
+    check_storage_config,
+)
 from inat.tasks import register_tasks
 from inat.tenancy import TenancyService
 from inat.truauth import TruAuthSessionValidator
@@ -96,6 +102,7 @@ def build_container(
     notifier: Notifier | None = None,
     auth: SessionValidator | None = None,
     webhook: WebhookClient | None = None,
+    storage_checker: StorageConfigChecker | None = None,
 ) -> Container:
     mongo = Mongo(config.mongo_uri, config.mongo_db)
     platform_storage = StorageConfig(
@@ -113,7 +120,7 @@ def build_container(
     )
     broker = create_broker(config)
     tenancy = TenancyService(mongo)
-    settings = SettingsService(mongo=mongo)
+    settings = SettingsService(mongo=mongo, check_storage=storage_checker or check_storage_config)
     connectors = ConnectorService(mongo=mongo)
     webhook = webhook or HttpxWebhookClient()
     container = Container(

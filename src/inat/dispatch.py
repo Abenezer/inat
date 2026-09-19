@@ -34,6 +34,8 @@ def _payload_for_contract(target: Connector, payload: dict[str, Any]) -> dict[st
     return {
         "customerName": metadata.get("customerName"),
         "customerTin": metadata.get("customerTin") or None,
+        "invoiceReferenceNumber": metadata.get("invoiceNumber") or None,
+        "fileUrl": payload.get("fileUrl"),
         "lineItems": [
             {
                 "description": item.get("description") or "",

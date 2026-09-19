@@ -129,6 +129,17 @@ class FakeStorage:
         return f"https://storage.example/{object_key}?expires={expires_seconds}"
 
 
+class FakeStorageChecker:
+    def __init__(self) -> None:
+        self.checked: list[Any] = []
+        self.error: Exception | None = None
+
+    async def __call__(self, config: Any) -> None:
+        self.checked.append(config)
+        if self.error is not None:
+            raise self.error
+
+
 class FakeNotifier:
     def __init__(self) -> None:
         self.messages: list[dict] = []

@@ -9,7 +9,14 @@ from httpx import ASGITransport, AsyncClient
 from inat.config import Settings
 from inat.deps import Container, build_container
 from inat.main import create_app
-from tests.fakes import FakeLLM, FakeNotifier, FakeSessionValidator, FakeStorage, FakeWebhook
+from tests.fakes import (
+    FakeLLM,
+    FakeNotifier,
+    FakeSessionValidator,
+    FakeStorage,
+    FakeStorageChecker,
+    FakeWebhook,
+)
 
 
 @pytest.fixture(scope="session")
@@ -36,7 +43,14 @@ def config(mongo_uri: str) -> Settings:
 
 
 @pytest.fixture
-async def container(config: Settings) -> AsyncGenerator[Container, None]:
+def storage_checker() -> FakeStorageChecker:
+    return FakeStorageChecker()
+
+
+@pytest.fixture
+async def container(
+    config: Settings, storage_checker: FakeStorageChecker
+) -> AsyncGenerator[Container, None]:
     c = build_container(
         config,
         llm=FakeLLM(),
@@ -44,6 +58,7 @@ async def container(config: Settings) -> AsyncGenerator[Container, None]:
         notifier=FakeNotifier(),
         auth=FakeSessionValidator(),
         webhook=FakeWebhook(),
+        storage_checker=storage_checker,
     )
     await c.mongo.drop_all()
     yield c

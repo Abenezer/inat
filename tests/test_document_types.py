@@ -176,7 +176,7 @@ async def test_custom_type_becomes_classification_candidate_and_review_choice(
     assert set(stored["metadata"]) == {"supplierName"}
 
 
-async def test_storage_config_not_tenant_editable(client, container) -> None:
+async def test_unknown_settings_keys_are_ignored(client, container) -> None:
     await _as_admin(container)
 
     resp = await client.put(

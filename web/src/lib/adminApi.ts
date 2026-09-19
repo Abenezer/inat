@@ -38,10 +38,32 @@ export interface AdminDocumentType {
   fields: { field: string; type: string; label: string; description: string; required: boolean; pattern: string }[];
 }
 
+export interface StorageSettings {
+  enabled: boolean;
+  bucket: string;
+  endpoint: string;
+  region: string;
+  secure: boolean;
+  pathStyle: boolean;
+  accessKey: string;
+  secretKey: string;
+}
+
+export interface StorageConfigInput {
+  bucket: string;
+  endpoint: string;
+  accessKey: string;
+  secretKey: string;
+  region?: string;
+  secure: boolean;
+  pathStyle: boolean;
+}
+
 export interface Settings {
   notificationPhone: string;
   businessContext: string;
   businessContextTemplate?: string;
+  storage: StorageSettings;
 }
 
 export function listConnectors(): Promise<{ connectors: Connector[] }> {
@@ -92,7 +114,11 @@ export function getSettings(): Promise<Settings> {
   return adminRequest<Settings>("/v1/settings");
 }
 
-export function updateSettings(body: { notificationPhone: string; businessContext?: string }): Promise<Settings> {
+export function updateSettings(body: {
+  notificationPhone: string;
+  businessContext?: string;
+  storage?: { enabled: boolean; config?: StorageConfigInput };
+}): Promise<Settings> {
   return adminRequest<Settings>("/v1/settings", {
     method: "PUT",
     body: JSON.stringify(body),

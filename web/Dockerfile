@@ -8,6 +8,8 @@ COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
 COPY . .
+ARG INAT_AUTH_URL=https://iam.truwrk.com
+ENV INAT_AUTH_URL=${INAT_AUTH_URL}
 RUN pnpm build
 
 FROM nginx:1.27-alpine

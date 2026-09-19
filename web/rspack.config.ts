@@ -1,5 +1,6 @@
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { defineConfig } from "@rspack/cli";
 import { rspack } from "@rspack/core";
 import { ReactRefreshRspackPlugin } from "@rspack/plugin-react-refresh";
@@ -9,6 +10,25 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const isDev = process.env.NODE_ENV === "development";
 const API_ORIGIN = process.env.INAT_API_ORIGIN || "http://localhost:8000";
+
+// truAuth sign-in page ("Redirect-based login" in truauth/docs/integration.md).
+// Baked into the review/admin bundles at build time — see api.ts.
+// The dev server runs from web/, so also pick INAT_AUTH_URL(/INAT_AUTH_API_URL)
+// up from the repo-root .env.
+function rootEnv(name: string): string | undefined {
+  if (process.env[name]) return process.env[name];
+  try {
+    const env = readFileSync(path.resolve(__dirname, "..", ".env"), "utf8");
+    const line = env
+      .split("\n")
+      .find((l) => l.startsWith(`${name}=`) && !l.trim().startsWith("#"));
+    return line?.slice(name.length + 1).trim();
+  } catch {
+    return undefined;
+  }
+}
+const AUTH_URL =
+  rootEnv("INAT_AUTH_URL") || rootEnv("INAT_AUTH_API_URL") || "https://iam.truwrk.com";
 
 const targets = ["chrome >= 87", "edge >= 88", "firefox >= 78", "safari >= 14"];
 
@@ -93,6 +113,9 @@ function makeConfig(app: App) {
       ],
     },
     plugins: [
+      new rspack.DefinePlugin({
+        "process.env.INAT_AUTH_URL": JSON.stringify(AUTH_URL),
+      }),
       new rspack.HtmlRspackPlugin({ template: `./${app}.html`, publicPath: `/${app}/` }),
       new ModuleFederationPlugin({
         name,

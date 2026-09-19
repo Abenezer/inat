@@ -85,6 +85,8 @@ services:
     build:
       context: ./web
       dockerfile: Dockerfile
+      args:
+        INAT_AUTH_URL: ${INAT_AUTH_API_URL:-https://iam.truwrk.com}
     restart: unless-stopped
     ports:
       - "8084:80"

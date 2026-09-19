@@ -6,6 +6,16 @@ import type {
   ReviewDocument,
 } from "./types";
 
+// truAuth sign-in page (truauth/docs/integration.md "Redirect-based login").
+// Baked in at build time by rspack (see rspack.config.ts).
+const AUTH_URL = process.env.INAT_AUTH_URL || "https://iam.truwrk.com";
+
+function signInRedirect(): never {
+  const returnUrl = encodeURIComponent(window.location.href);
+  window.location.href = `${AUTH_URL}/auth/signin?returnUrl=${returnUrl}`;
+  throw new Error("redirecting to truAuth sign-in");
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     credentials: "include",
@@ -13,6 +23,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   });
   if (!res.ok) {
+    if (res.status === 401) signInRedirect();
     const detail = await safeDetail(res);
     throw new ApiError(res.status, detail);
   }

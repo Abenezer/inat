@@ -267,6 +267,7 @@ async def test_efoy_contract_maps_metadata_to_top_level(client, container) -> No
     assert payload["customerName"] == "fake-value"
     assert payload["customerTin"] == "1111111111"
     assert payload["invoiceReferenceNumber"] == "fake-value"
+    assert payload["referenceDate"] == "2026-01-01"
     assert payload["fileUrl"].startswith("https://storage.example/")
     assert "metadata" not in payload
     line = payload["lineItems"][0]

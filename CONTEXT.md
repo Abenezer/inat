@@ -30,6 +30,6 @@ Terms used across the in@ document intake platform.
 - **Connector credential**: the secret a connector uses to authenticate to its external system. Today every connector is a truwrk-ecosystem target (efoy), so a connector uses the same truAuth API key that authenticates its org — one key, one identity. For an out-of-ecosystem webhook, a connector could instead carry its own distinct credential.
 
 ## Integration with efoy (invoicing)
-- **Outgoing invoice draft**: the efoy-side record created when an outgoing invoice is dispatched. efoy assigns its `id` and its own `invoiceNumber`, and computes subtotal/VAT from the line items. The invoice number extracted from the document is sent as a reference; efoy warns when it does not match the number it generates.
+- **Outgoing invoice draft**: the efoy-side record created when an outgoing invoice is dispatched. efoy assigns its `id` and its own `invoiceNumber`, and computes subtotal/VAT from the line items. The invoice number extracted from the document is sent as a reference; efoy warns when it does not match the number it generates. The extracted issue date is also sent (`referenceDate`) and efoy warns when it does not match the date the invoice is actually issued in efoy.
 - **Customer resolution**: efoy matches a supplied customer by name (case-insensitive substring) within the connector's business, creating the customer if no match exists.
 - **Branch resolution**: efoy resolves a supplied branch by name, or falls back to the business's default branch when omitted.

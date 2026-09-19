@@ -87,7 +87,14 @@ async def test_full_lifecycle_audit_trail(client, container) -> None:
     assert by_action["CorrectionsApplied"]["changes"] == [
         {"field": "supplierName", "before": "fake-value", "after": "ACME Corp"}
     ]
-    assert by_action["DispatchStarted"]["connectors"] == ["erp"]
+    started = by_action["DispatchStarted"]
+    assert started["connectors"] == ["erp"]
+    request = started["requests"][0]
+    assert request["connector"] == "erp"
+    assert request["url"] == "http://erp.example/hook"
+    assert request["payload"]["documentId"] == doc_id
+    assert request["payload"]["documentType"] == "incoming_invoice"
+    assert request["payload"]["orgId"] == "org-cdt"
 
 
 async def test_rejected_document_trail(client, container) -> None:

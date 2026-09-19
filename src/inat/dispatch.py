@@ -111,13 +111,8 @@ class DispatchService:
         if data is None:
             return
         doc = from_document_mongo(data)
-        if doc.status == DocumentStatus.approved:
-            targets = await self.connectors.matching(org_id, doc.document_type)
-            await self._update(doc, {"status": DocumentStatus.dispatching.value})
-            await self._audit(
-                doc, org_id, "DispatchStarted", connectors=[c.name for c in targets]
-            )
-        elif doc.status == DocumentStatus.dispatching:
+        first_attempt = doc.status == DocumentStatus.approved
+        if doc.status in (DocumentStatus.approved, DocumentStatus.dispatching):
             targets = await self.connectors.matching(org_id, doc.document_type)
         else:
             return
@@ -137,10 +132,28 @@ class DispatchService:
             "orgId": org_id,
             "fileUrl": file_url,
         }
+        requests = [
+            {
+                "connector": target.name,
+                "url": target.url,
+                "payload": _payload_for_contract(target, payload),
+            }
+            for target in targets
+        ]
+        if first_attempt:
+            await self._update(doc, {"status": DocumentStatus.dispatching.value})
+            await self._audit(
+                doc,
+                org_id,
+                "DispatchStarted",
+                connectors=[c.name for c in targets],
+                requests=requests,
+            )
+
         results: list[dict[str, Any]] = []
         failures: list[dict[str, Any]] = []
-        for target in targets:
-            body = _payload_for_contract(target, payload)
+        for target, request in zip(targets, requests, strict=True):
+            body = request["payload"]
             delivered, attempts, error = await self._deliver(target, body)
             if delivered:
                 results.append(

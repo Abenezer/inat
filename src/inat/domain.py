@@ -100,8 +100,11 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 label="Customer",
                 required=True,
                 description=(
-                    "The customer's exact name as printed on the invoice, "
-                    "copied verbatim including spelling and case (e.g. 'Canopy Hotel')."
+                    "The customer's name. The Business context lists known customers with "
+                    "their TINs. If the Customer TIN on this invoice (customerTin) matches a "
+                    "listed customer's TIN, use that customer's Company Name exactly as listed "
+                    "— even when the printed wording differs. Otherwise copy the printed name "
+                    "verbatim including spelling and case (e.g. 'Canopy Hotel')."
                 ),
             ),
             DocField(

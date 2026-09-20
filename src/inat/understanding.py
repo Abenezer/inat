@@ -35,7 +35,10 @@ METADATA_SYSTEM = (
     "line items are not limited to the catalog. "
     "If the document is an invoice, always search the full text for the counterparty TIN "
     "(labels like TIN, Tax ID, VAT No. or tax number, often near the customer/supplier name, "
-    "header, or footer); fill it when printed, otherwise leave it null — never invent one."
+    "header, or footer); fill it when printed, otherwise leave it null — never invent one. "
+    "Business context lists known counterparties with their TINs: when the extracted TIN "
+    "matches a listed counterparty, use that counterparty's exact listed name in the name "
+    "field, overriding whatever was printed."
 )
 SUMMARY_SYSTEM = (
     "Write a concise, human-readable 2-4 sentence summary of the document "

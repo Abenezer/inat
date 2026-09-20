@@ -187,3 +187,13 @@ async def test_system_invoice_type_compiles_and_accepts_typed_data() -> None:
         supplierName="ABC PLC", invoiceNumber="INV-001", date="2026-08-20", amount="58374"
     )
     assert instance.amount == Decimal("58374")
+
+
+async def test_outgoing_invoice_customer_name_cross_checks_tin_in_schema() -> None:
+    from inat.domain import SYSTEM_DOCUMENT_TYPES
+
+    outgoing = next(t for t in SYSTEM_DOCUMENT_TYPES if t.code == "outgoing_invoice")
+    model = cast(Any, compile_document_type(outgoing))
+    description = model.model_json_schema()["properties"]["customerName"]["description"]
+    assert "TIN" in description
+    assert "Business context" in description

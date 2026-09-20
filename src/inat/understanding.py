@@ -1,5 +1,6 @@
 import logging
 from dataclasses import dataclass
+from datetime import date
 from uuid import UUID
 
 from httpx import HTTPError
@@ -55,6 +56,14 @@ def with_business_context(base: str, name: str, text: str) -> str:
     if not lines:
         return base
     return f"{base}\n\nBusiness context:\n" + "\n".join(lines)
+
+
+def _metadata_user(doc_type: DocumentType, text: str) -> str:
+    return (
+        f"Document type: {doc_type.name}\n"
+        f"Today's date: {date.today().isoformat()}\n"
+        f"Document text:\n{text}\n\nExtract the fields."
+    )
 
 
 class ClassificationResponse(BaseModel):
@@ -145,10 +154,7 @@ class UnderstandingService:
         model = compile_document_type(doc_type)
         result = await self._llm.extract(
             system=await self._system(METADATA_SYSTEM, doc.org_id),
-            user=(
-                f"Document type: {doc_type.name}\n"
-                f"Document text:\n{doc.extracted_text}\n\nExtract the fields."
-            ),
+            user=_metadata_user(doc_type, doc.extracted_text),
             response_model=model,
         )
         await record_usage(self._mongo, doc.id, doc.org_id, result.usage, step="metadata")
@@ -161,10 +167,7 @@ class UnderstandingService:
         model = compile_document_type(doc_type)
         result = await self._llm.extract(
             system=await self._system(METADATA_SYSTEM, doc.org_id),
-            user=(
-                f"Document type: {doc_type.name}\n"
-                f"Document text:\n{doc.extracted_text}\n\nExtract the fields."
-            ),
+            user=_metadata_user(doc_type, doc.extracted_text),
             response_model=model,
             allow_partial=True,
         )

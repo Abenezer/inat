@@ -115,3 +115,12 @@ async def test_classification_prompt_lists_type_descriptions(client, container) 
         "- outgoing_invoice: Outgoing Invoice — A sales invoice this business "
         "issued to its own customer" in user
     )
+
+
+async def test_metadata_prompt_carries_todays_date(client, container) -> None:
+    classify_as(container, doc_type="incoming_invoice")
+    resp = await _process_text_pdf(client, container)
+
+    assert resp.status_code == 202
+    _, user = container.llm.extract_calls[1]
+    assert "Today's date:" in user

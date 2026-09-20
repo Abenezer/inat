@@ -30,6 +30,16 @@ class DocumentType(BaseModel):
     fields: list[DocField] = Field(default_factory=list)
 
 
+DATE_FIELD_DESCRIPTION = (
+    "A calendar date. Printed dates may use dd/mm/yyyy or dd/mm/yy, day first "
+    "(e.g. '07/08/2020' is 7 August 2020). Return it as YYYY-MM-DD (e.g. '2020-08-07'), "
+    "converted from whatever format is printed. When day and month are ambiguous, assume "
+    "day-first. Expand a two-digit year to 20yy. If no year is printed, use the current "
+    "year, or the previous year when that would put the date in the future. When the "
+    "printed date is unambiguous, use it as-is even if it is far in the past."
+)
+
+
 def document_type_payload(doc_type: DocumentType) -> dict[str, Any]:
     return {
         "code": doc_type.code,
@@ -76,6 +86,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 field="date",
                 type=DocFieldType.date,
                 label="Date",
+                description=DATE_FIELD_DESCRIPTION,
             ),
             DocField(
                 field="amount",
@@ -136,10 +147,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 field="date",
                 type=DocFieldType.date,
                 label="Date",
-                description=(
-                    "The invoice issue date. Return it as YYYY-MM-DD "
-                    "(e.g. '2020-08-07'), converted from any printed format."
-                ),
+                description=DATE_FIELD_DESCRIPTION,
             ),
             DocField(
                 field="amount",
@@ -186,11 +194,13 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 field="startDate",
                 type=DocFieldType.date,
                 label="Start date",
+                description=DATE_FIELD_DESCRIPTION,
             ),
             DocField(
                 field="endDate",
                 type=DocFieldType.date,
                 label="End date",
+                description=DATE_FIELD_DESCRIPTION,
             ),
             DocField(
                 field="amount",
@@ -224,6 +234,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 field="date",
                 type=DocFieldType.date,
                 label="Date",
+                description=DATE_FIELD_DESCRIPTION,
             ),
             DocField(
                 field="amount",
@@ -256,6 +267,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 field="date",
                 type=DocFieldType.date,
                 label="Date",
+                description=DATE_FIELD_DESCRIPTION,
             ),
         ],
     ),
@@ -283,11 +295,13 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 field="periodStart",
                 type=DocFieldType.date,
                 label="Period start",
+                description=DATE_FIELD_DESCRIPTION,
             ),
             DocField(
                 field="periodEnd",
                 type=DocFieldType.date,
                 label="Period end",
+                description=DATE_FIELD_DESCRIPTION,
             ),
         ],
     ),
@@ -309,6 +323,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 field="date",
                 type=DocFieldType.date,
                 label="Date",
+                description=DATE_FIELD_DESCRIPTION,
             ),
         ],
     ),

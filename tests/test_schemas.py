@@ -197,3 +197,13 @@ async def test_outgoing_invoice_customer_name_cross_checks_tin_in_schema() -> No
     description = model.model_json_schema()["properties"]["customerName"]["description"]
     assert "TIN" in description
     assert "Business context" in description
+
+
+async def test_date_fields_carry_format_guidance_in_schema() -> None:
+    from inat.domain import SYSTEM_DOCUMENT_TYPES
+
+    incoming = next(t for t in SYSTEM_DOCUMENT_TYPES if t.code == "incoming_invoice")
+    model = cast(Any, compile_document_type(incoming))
+    description = model.model_json_schema()["properties"]["date"]["description"]
+    assert "dd/mm/yyyy" in description
+    assert "YYYY-MM-DD" in description

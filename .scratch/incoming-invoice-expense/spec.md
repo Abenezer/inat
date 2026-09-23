@@ -34,7 +34,7 @@ accepting endpoint is the blocking edge and is specified in
 | 15 | Numbering | intake drafts consume `BILL-nnnn` like human create |
 | 16 | Contract name | `efoy-bill` (parallel to `efoy-invoice`) |
 | 17 | Category extraction | in@ optional `category` field; AI picks one name from the Business context "Expense categories" list |
-| 18 | Category matching | efoy exact (case-insensitive) → substring → "Uncategorized" |
+| 18 | Category matching | efoy exact category → group name to its catch-all → substring → "Uncategorized" |
 
 ## Accepting endpoint contract (efoy side)
 

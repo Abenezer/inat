@@ -131,9 +131,11 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 description=(
                     "The single best expense category for this bill. The Business context's "
                     "'Expense categories' list names the categories this business files bills "
-                    "under; choose exactly one entry from that list, copied verbatim. When none "
-                    "of the listed categories fits what was purchased, leave null — never invent, "
-                    "translate or paraphrase a category."
+                    "under; choose exactly one entry from that list, copied verbatim. Prefer a "
+                    "specific category; when none matches, choose the catch-all ('Other …') "
+                    "category of the closest group. Leave null only when no listed category — "
+                    "specific or catch-all — fits. Never invent, translate or paraphrase a "
+                    "category."
                 ),
             ),
             DocField(

@@ -30,9 +30,12 @@ BUSINESS_CONTEXT_TEMPLATE = """# Business context — what the AI should know ab
 ## Expense categories
 # Expense categories incoming bills are filed under, exactly as they appear
 # in your expense system. For every incoming invoice the AI picks one of
-# these. One per line, e.g.
+# these, preferring a specific category and using a group's catch-all
+# ("Other …") when nothing specific fits. List every category, one per line,
+# e.g.
 #   Rental expenses
-#   Transportation and related expenses
+#   Office Supplies
+#   Other operating & facility expenses
 
 ## Notes
 # Anything else that helps: terminology, numbering styles, document quirks.

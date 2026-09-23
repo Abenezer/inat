@@ -9,6 +9,7 @@ from httpx import HTTPError
 from taskiq import AsyncBroker
 
 from inat.connectors import (
+    EFOY_BILL_CONTRACT,
     EFOY_INVOICE_CONTRACT,
     Connector,
     ConnectorService,
@@ -28,14 +29,45 @@ logger = logging.getLogger(__name__)
 
 def _payload_for_contract(target: Connector, payload: dict[str, Any]) -> dict[str, Any]:
     """Adapt the generic intake envelope to the connector's target contract."""
-    if target.contract != EFOY_INVOICE_CONTRACT:
-        return payload
+    if target.contract == EFOY_INVOICE_CONTRACT:
+        return _efoy_invoice_payload(payload)
+    if target.contract == EFOY_BILL_CONTRACT:
+        return _efoy_bill_payload(payload)
+    return payload
+
+
+def _efoy_invoice_payload(payload: dict[str, Any]) -> dict[str, Any]:
     metadata = payload.get("metadata") or {}
     return {
         "customerName": metadata.get("customerName"),
         "customerTin": metadata.get("customerTin") or None,
         "invoiceReferenceNumber": metadata.get("invoiceNumber") or None,
         "referenceDate": metadata.get("date") or None,
+        "fileUrl": payload.get("fileUrl"),
+        "lineItems": [
+            {
+                "description": item.get("description") or "",
+                "quantity": _as_decimal(item.get("quantity")),
+                "unitPrice": _as_decimal(item.get("unitPrice")),
+                "vatRate": _as_decimal(item.get("vatRate")),
+            }
+            for item in metadata.get("lineItems") or []
+            if isinstance(item, dict)
+        ],
+    }
+
+
+def _efoy_bill_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Map an incoming-invoice document to efoy's bill-intake contract."""
+    metadata = payload.get("metadata") or {}
+    return {
+        "sourceDocumentId": payload.get("documentId"),
+        "sourceSystem": "inat",
+        "vendorName": metadata.get("supplierName"),
+        "vendorTin": metadata.get("supplierTin") or None,
+        "vendorReceiptRef": metadata.get("invoiceNumber") or None,
+        "billDate": metadata.get("date") or None,
+        "totalAmount": _as_decimal(metadata.get("amount")),
         "fileUrl": payload.get("fileUrl"),
         "lineItems": [
             {

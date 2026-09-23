@@ -33,3 +33,9 @@ Terms used across the in@ document intake platform.
 - **Outgoing invoice draft**: the efoy-side record created when an outgoing invoice is dispatched. efoy assigns its `id` and its own `invoiceNumber`, and computes subtotal/VAT from the line items. The invoice number extracted from the document is sent as a reference; efoy warns when it does not match the number it generates. The extracted issue date is also sent (`referenceDate`) and efoy warns when it does not match the date the invoice is actually issued in efoy.
 - **Customer resolution**: efoy matches a supplied customer by name (case-insensitive substring) within the connector's business, creating the customer if no match exists.
 - **Branch resolution**: efoy resolves a supplied branch by name, or falls back to the business's default branch when omitted.
+
+## Integration with efoy (expense)
+- **Bill draft**: the efoy-side record created when an incoming invoice is dispatched (the purchase-side mirror of an *outgoing invoice draft*). efoy assigns its `id` and its own `billNumber`, computes totals from the line items, and creates it as a *draft* — posting it stays a human action. The extracted invoice number is stored as the vendor receipt reference; the extracted date becomes the bill date.
+- **Vendor resolution**: efoy matches a supplied vendor by TIN (exact) or name (case-insensitive substring) within the connector's business, creating the vendor if no match exists — the mirror of *customer resolution*.
+- **Uncategorized category**: the per-tenant fallback expense category efoy assigns to a bill draft when the document carries no category, so a required category never blocks intake; a reviewer re-categorizes later.
+- **Intake idempotency**: the source document's identity (`sourceSystem` + `sourceDocumentId`) is stored on the bill; replaying the same document returns the existing bill instead of creating a duplicate, so dispatch retries are safe.

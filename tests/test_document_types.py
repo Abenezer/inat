@@ -55,9 +55,11 @@ async def test_admin_lists_system_types(client, container) -> None:
     assert invoice["isSystem"] is True
     assert {f["field"] for f in invoice["fields"]} == {
         "supplierName",
+        "supplierTin",
         "invoiceNumber",
         "date",
         "amount",
+        "lineItems",
     }
 
 

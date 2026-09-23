@@ -123,6 +123,7 @@ export function ConnectorsPage() {
             <select className="select select-bordered w-full" value={form.contract} disabled={busy} onChange={(e) => setForm({ ...form, contract: e.target.value })}>
               <option value="generic">generic</option>
               <option value="efoy-invoice">efoy-invoice</option>
+              <option value="efoy-bill">efoy-bill</option>
             </select>
           </div>
           <div className="card-actions justify-end mt-2">
@@ -152,6 +153,7 @@ export function ConnectorsPage() {
                         <select className="select select-bordered select-sm w-full" value={draft.contract} disabled={busy} onChange={(e) => setDraft({ ...draft, contract: e.target.value })}>
                           <option value="generic">generic</option>
                           <option value="efoy-invoice">efoy-invoice</option>
+                          <option value="efoy-bill">efoy-bill</option>
                         </select>
                         <label className="label cursor-pointer justify-start gap-2">
                           <input type="checkbox" className="checkbox checkbox-sm" checked={draft.enabled} disabled={busy} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} />

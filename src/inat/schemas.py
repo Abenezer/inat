@@ -28,7 +28,10 @@ class InvoiceLineItem(BaseModel):
         ..., gt=0, description="Number of units on this line (must be greater than zero)."
     )
     unitPrice: Decimal = Field(
-        ..., ge=0, description="Price per single unit, before VAT (must not be negative)."
+        ...,
+        description=(
+            "Price per single unit, before VAT. May be negative on discount or credit lines."
+        ),
     )
     vatRate: Decimal = Field(
         ...,
@@ -41,8 +44,10 @@ class InvoiceLineItem(BaseModel):
     )
     amount: Decimal | None = Field(
         None,
-        ge=0,
-        description="The line subtotal before VAT (quantity × unit price), if printed.",
+        description=(
+            "The line subtotal before VAT (quantity × unit price), if printed. "
+            "May be negative on discount or credit lines."
+        ),
     )
 
 

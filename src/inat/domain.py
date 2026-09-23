@@ -75,12 +75,38 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 type=DocFieldType.string,
                 label="Supplier",
                 required=True,
+                description=(
+                    "The supplier's name. The Business context lists known vendors with "
+                    "their TINs. If the Supplier TIN on this invoice (supplierTin) matches a "
+                    "listed vendor's TIN, use that vendor's Company Name exactly as listed "
+                    "— even when the printed wording differs. Otherwise copy the printed name "
+                    "verbatim including spelling and case (e.g. 'Canopy Supplies')."
+                ),
+            ),
+            DocField(
+                field="supplierTin",
+                type=DocFieldType.string,
+                label="Supplier TIN",
+                description=(
+                    "The supplier's Tax Identification Number (TIN) on this invoice — "
+                    "always look for it (labels like TIN, Tax ID, VAT No. or tax number, "
+                    "often near the supplier name, header, or footer). It is exactly 10 digits: "
+                    "digits only, no letters, spaces, dashes or other characters. If the printed "
+                    "value contains stray characters (e.g. an 'O' or 'U' standing in for '0'), "
+                    "normalize them to the correct digits. Leave null when not printed — "
+                    "never invent one."
+                ),
+                pattern=r"^\d{10}$",
             ),
             DocField(
                 field="invoiceNumber",
                 type=DocFieldType.string,
                 label="Invoice number",
                 required=True,
+                description=(
+                    "The invoice number exactly as printed, keeping leading zeros "
+                    "(e.g. '0000266')."
+                ),
             ),
             DocField(
                 field="date",
@@ -93,6 +119,25 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 type=DocFieldType.currency,
                 label="Amount",
                 required=True,
+                description=(
+                    "The total amount due on the invoice, including VAT "
+                    "(e.g. '29756.25')."
+                ),
+            ),
+            DocField(
+                field="lineItems",
+                type=DocFieldType.line_items,
+                label="Line items",
+                description=(
+                    "Every line on the invoice, in order: what was purchased (description), how "
+                    "many (quantity), the unit price before VAT (unitPrice), the VAT rate as a "
+                    "decimal (vatRate: 0.15 for 15% VAT, 0 for exempt) and the line subtotal "
+                    "before VAT (amount). For description, prefer the matching Business-context "
+                    "Product name when the printed text clearly refers to it (fixing OCR "
+                    "spelling/casing); otherwise copy verbatim — line items are not limited to "
+                    "the catalog. Discount or credit lines may have negative unitPrice and "
+                    "amount; keep their sign. Include all lines, do not merge them."
+                ),
             ),
         ],
     ),
@@ -170,7 +215,8 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "(amount). For description, prefer the matching Business-context Product name "
                     "when the printed text clearly refers to it (fixing OCR spelling/casing); "
                     "otherwise copy verbatim — line items are not limited to the catalog. "
-                    "Include all lines, do not merge them."
+                    "Discount or credit lines may have negative unitPrice and amount; keep "
+                    "their sign. Include all lines, do not merge them."
                 ),
             ),
         ],

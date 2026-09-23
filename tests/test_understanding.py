@@ -25,7 +25,14 @@ async def test_processed_document_reaches_pending_review(client, container) -> N
     assert stored["confidence"] == 0.95
     assert stored["summary"] == container.llm.response
 
-    assert set(stored["metadata"]) == {"supplierName", "invoiceNumber", "date", "amount"}
+    assert set(stored["metadata"]) == {
+        "supplierName",
+        "supplierTin",
+        "invoiceNumber",
+        "date",
+        "amount",
+        "lineItems",
+    }
     assert stored["metadata"]["supplierName"] == "fake-value"
     assert stored["metadata"]["amount"] == "1.00"
 

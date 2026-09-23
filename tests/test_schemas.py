@@ -155,9 +155,27 @@ async def test_line_item_constraints_and_descriptions_are_in_schema() -> None:
 
     assert _branch("quantity")["exclusiveMinimum"] == 0
     assert _branch("vatRate")["maximum"] == 1
-    assert _branch("unitPrice")["minimum"] == 0
+    assert "minimum" not in _branch("unitPrice")
+    assert "minimum" not in _branch("amount")
     assert item["properties"]["vatRate"]["description"]
     assert item["properties"]["unitPrice"]["description"]
+
+
+async def test_discount_line_items_allow_negative_values() -> None:
+    model = cast(Any, compile_document_type(_type(_field("items", DocFieldType.line_items))))
+    instance = model(
+        items=[
+            {
+                "description": "Discount",
+                "quantity": "1",
+                "unitPrice": "-2443.2",
+                "vatRate": "0.15",
+                "amount": "-2443.2",
+            }
+        ]
+    )
+    assert instance.items[0].unitPrice == Decimal("-2443.2")
+    assert instance.items[0].amount == Decimal("-2443.2")
 
 
 async def test_unsupported_field_type_is_rejected() -> None:

@@ -280,6 +280,49 @@ async def test_efoy_contract_maps_metadata_to_top_level(client, container) -> No
     assert stored["status"] == "Completed"
 
 
+async def test_efoy_bill_contract_maps_incoming_invoice_to_intake(client, container) -> None:
+    await _as_admin(container)
+    created = await client.post(
+        "/v1/connectors",
+        json={
+            "name": "efoy-expense",
+            "url": ERP_URL,
+            "apiKey": "erp-key",
+            "documentTypes": ["incoming_invoice"],
+            "contract": "efoy-bill",
+        },
+        headers=COOKIE,
+    )
+    assert created.status_code == 201
+    assert created.json()["contract"] == "efoy-bill"
+
+    resp = await pending_review_document(client, container, doc_type="incoming_invoice")
+    doc_id = resp.json()["documentId"]
+    await _approve_and_drain(client, container, doc_id)
+
+    post = container.webhook.posts[0]
+    payload = post["payload"]
+    assert payload["sourceDocumentId"] == doc_id
+    assert payload["sourceSystem"] == "inat"
+    assert payload["vendorName"] == "fake-value"
+    assert payload["vendorTin"] == "1111111111"
+    assert payload["vendorReceiptRef"] == "fake-value"
+    assert payload["billDate"] == "2026-01-01"
+    assert payload["totalAmount"] == 1.0
+    assert isinstance(payload["totalAmount"], float)
+    assert payload["fileUrl"].startswith("https://storage.example/")
+    assert "metadata" not in payload
+    line = payload["lineItems"][0]
+    assert line["description"] == "fake-value"
+    assert line["quantity"] == 1.0
+    assert isinstance(line["quantity"], float)
+    assert isinstance(line["unitPrice"], float)
+    assert isinstance(line["vatRate"], float)
+
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "Completed"
+
+
 async def test_approve_without_connectors_completes(client, container) -> None:
     resp = await pending_review_document(client, container)
     await _approve_and_drain(client, container, resp.json()["documentId"])

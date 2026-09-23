@@ -115,10 +115,12 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 type=DocFieldType.string,
                 label="MRC",
                 description=(
-                    "The Machine Registration Code (MRC) printed on a fiscal receipt (labels "
-                    "like MRC, MRC No. or machine registration code). It appears alongside the "
-                    "FS number on fiscal receipts and is absent on manual receipts; copy it "
-                    "verbatim and leave null when not printed."
+                    "The Machine Registration Code (MRC) printed on a fiscal receipt. It may be "
+                    "labelled MRC, MRC No. or machine registration code — but on a fiscal receipt "
+                    "that is just the small printed slip, the code is often unlabelled, sitting at "
+                    "the very end of the receipt (after the amount). It appears alongside the FS "
+                    "number on fiscal receipts and is absent on manual receipts; copy it verbatim "
+                    "and leave null when not printed."
                 ),
             ),
             DocField(

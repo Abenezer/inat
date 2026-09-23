@@ -59,6 +59,7 @@ async def test_admin_lists_system_types(client, container) -> None:
         "invoiceNumber",
         "date",
         "amount",
+        "category",
         "lineItems",
     }
 

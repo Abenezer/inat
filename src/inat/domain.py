@@ -125,6 +125,18 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 ),
             ),
             DocField(
+                field="category",
+                type=DocFieldType.string,
+                label="Category",
+                description=(
+                    "The single best expense category for this bill. The Business context's "
+                    "'Expense categories' list names the categories this business files bills "
+                    "under; choose exactly one entry from that list, copied verbatim. When none "
+                    "of the listed categories fits what was purchased, leave null — never invent, "
+                    "translate or paraphrase a category."
+                ),
+            ),
+            DocField(
                 field="lineItems",
                 type=DocFieldType.line_items,
                 label="Line items",

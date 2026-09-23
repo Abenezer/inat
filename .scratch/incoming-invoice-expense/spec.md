@@ -33,6 +33,8 @@ accepting endpoint is the blocking edge and is specified in
 | 14 | Conventions | `RestBillsController` + resolver + service + ported SSRF/attachment |
 | 15 | Numbering | intake drafts consume `BILL-nnnn` like human create |
 | 16 | Contract name | `efoy-bill` (parallel to `efoy-invoice`) |
+| 17 | Category extraction | in@ optional `category` field; AI picks one name from the Business context "Expense categories" list |
+| 18 | Category matching | efoy exact (case-insensitive) → substring → "Uncategorized" |
 
 ## Accepting endpoint contract (efoy side)
 
@@ -70,8 +72,9 @@ Semantics:
 
 - `vendorId` wins; else `vendorTin` exact (active); else `vendorName`
   case-insensitive substring (active); else a vendor is created.
-- `categoryId` wins; else `categoryName` (active, case-insensitive); else the
-  tenant "Uncategorized" category.
+- `categoryId` wins; else `categoryName` resolves on an exact case-insensitive
+  match first, then a case-insensitive substring match; when neither matches (or
+  no category is supplied) the tenant "Uncategorized" category is used.
 - Empty `lineItems` → one **tax-excluded** line `unitPrice = totalAmount`
   (the document total is VAT-inclusive, so `vatRate: 0` keeps the bill gross
   equal to the printed total; a reviewer splits net/VAT later).
@@ -92,6 +95,10 @@ Semantics:
 4. **Tests**: mirror `tests/test_dispatch.py` coverage — payload shape for the
    `efoy-bill` contract, line-item passthrough, single-line fallback when no
    lines, and `sourceDocumentId` = document id.
+5. **Category**: add an optional `category` field to `incoming_invoice`; the AI
+   picks exactly one name from the Business context's "Expense categories" list
+   (null when nothing fits). `_efoy_bill_payload` maps
+   `metadata.category → categoryName`.
 
 ## Out of scope
 

@@ -3,6 +3,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from inat.dispatch import _efoy_bill_payload
 from inat.main import create_app
 from inat.ports import AuthContext
 from tests.helpers import pending_review_document, stored_document
@@ -306,6 +307,7 @@ async def test_efoy_bill_contract_maps_incoming_invoice_to_intake(client, contai
     assert payload["sourceSystem"] == "inat"
     assert payload["vendorName"] == "fake-value"
     assert payload["vendorTin"] == "1111111111"
+    assert payload["categoryName"] == "fake-value"
     assert payload["vendorReceiptRef"] == "fake-value"
     assert payload["billDate"] == "2026-01-01"
     assert payload["totalAmount"] == 1.0
@@ -321,6 +323,17 @@ async def test_efoy_bill_contract_maps_incoming_invoice_to_intake(client, contai
 
     stored = await stored_document(container, resp)
     assert stored["status"] == "Completed"
+
+
+def test_efoy_bill_payload_omits_absent_category_and_tin() -> None:
+    payload = _efoy_bill_payload({"documentId": "doc-1", "metadata": {"supplierName": "ACME"}})
+
+    assert payload["sourceDocumentId"] == "doc-1"
+    assert payload["sourceSystem"] == "inat"
+    assert payload["vendorName"] == "ACME"
+    assert payload["vendorTin"] is None
+    assert payload["categoryName"] is None
+    assert payload["totalAmount"] == 0.0
 
 
 async def test_approve_without_connectors_completes(client, container) -> None:

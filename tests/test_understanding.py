@@ -31,6 +31,7 @@ async def test_processed_document_reaches_pending_review(client, container) -> N
         "invoiceNumber",
         "date",
         "amount",
+        "category",
         "lineItems",
     }
     assert stored["metadata"]["supplierName"] == "fake-value"

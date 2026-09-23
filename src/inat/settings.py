@@ -27,6 +27,13 @@ BUSINESS_CONTEXT_TEMPLATE = """# Business context — what the AI should know ab
 # Line items are not limited to this list — use the printed wording
 # verbatim when nothing in the list matches.
 
+## Expense categories
+# Expense categories incoming bills are filed under, exactly as they appear
+# in your expense system. For every incoming invoice the AI picks one of
+# these. One per line, e.g.
+#   Rental expenses
+#   Transportation and related expenses
+
 ## Notes
 # Anything else that helps: terminology, numbering styles, document quirks.
 """

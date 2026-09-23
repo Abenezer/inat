@@ -67,6 +67,7 @@ def _efoy_bill_payload(payload: dict[str, Any]) -> dict[str, Any]:
         "vendorTin": metadata.get("supplierTin") or None,
         "categoryName": metadata.get("category") or None,
         "vendorReceiptRef": metadata.get("invoiceNumber") or None,
+        "mrc": metadata.get("mrc") or None,
         "billDate": metadata.get("date") or None,
         "totalAmount": _as_decimal(metadata.get("amount")),
         "fileUrl": payload.get("fileUrl"),

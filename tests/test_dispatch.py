@@ -309,6 +309,7 @@ async def test_efoy_bill_contract_maps_incoming_invoice_to_intake(client, contai
     assert payload["vendorTin"] == "1111111111"
     assert payload["categoryName"] == "fake-value"
     assert payload["vendorReceiptRef"] == "fake-value"
+    assert payload["mrc"] == "fake-value"
     assert payload["billDate"] == "2026-01-01"
     assert payload["totalAmount"] == 1.0
     assert isinstance(payload["totalAmount"], float)
@@ -333,6 +334,7 @@ def test_efoy_bill_payload_omits_absent_category_and_tin() -> None:
     assert payload["vendorName"] == "ACME"
     assert payload["vendorTin"] is None
     assert payload["categoryName"] is None
+    assert payload["mrc"] is None
     assert payload["totalAmount"] == 0.0
 
 

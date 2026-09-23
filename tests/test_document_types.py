@@ -57,6 +57,7 @@ async def test_admin_lists_system_types(client, container) -> None:
         "supplierName",
         "supplierTin",
         "invoiceNumber",
+        "mrc",
         "date",
         "amount",
         "category",

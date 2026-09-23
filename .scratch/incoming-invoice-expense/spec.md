@@ -35,6 +35,7 @@ accepting endpoint is the blocking edge and is specified in
 | 16 | Contract name | `efoy-bill` (parallel to `efoy-invoice`) |
 | 17 | Category extraction | in@ optional `category` field; AI picks one name from the Business context "Expense categories" list |
 | 18 | Category matching | efoy exact category → group name to its catch-all → substring → "Uncategorized" |
+| 19 | MRC | in@ optional `mrc` field (fiscal receipts only); mapped to efoy `mrc` on the bill |
 
 ## Accepting endpoint contract (efoy side)
 
@@ -57,6 +58,7 @@ Request body (camelCase JSON):
   "billDate": "2026-07-09",
   "dueDate": null,
   "vendorReceiptRef": "0000266",
+  "mrc": "0012345",
   "currency": null,
   "exchangeRate": null,
   "notes": null,
@@ -99,6 +101,9 @@ Semantics:
    picks exactly one name from the Business context's "Expense categories" list
    (null when nothing fits). `_efoy_bill_payload` maps
    `metadata.category → categoryName`.
+6. **MRC**: add an optional `mrc` field to `incoming_invoice` (the Machine
+   Registration Code on fiscal receipts; absent on manual receipts).
+   `_efoy_bill_payload` maps `metadata.mrc → mrc`.
 
 ## Out of scope
 

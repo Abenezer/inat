@@ -29,6 +29,7 @@ async def test_processed_document_reaches_pending_review(client, container) -> N
         "supplierName",
         "supplierTin",
         "invoiceNumber",
+        "mrc",
         "date",
         "amount",
         "category",

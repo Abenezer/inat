@@ -104,8 +104,21 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 label="Invoice number",
                 required=True,
                 description=(
-                    "The invoice number exactly as printed, keeping leading zeros "
-                    "(e.g. '0000266')."
+                    "The vendor's invoice/receipt number exactly as printed, keeping leading "
+                    "zeros (e.g. '0000266'). A fiscal receipt prints an FS number (e.g. "
+                    "'FS No 00160057'); a manual receipt prints a plain number (e.g. '00123'). "
+                    "Copy whichever is present, verbatim."
+                ),
+            ),
+            DocField(
+                field="mrc",
+                type=DocFieldType.string,
+                label="MRC",
+                description=(
+                    "The Machine Registration Code (MRC) printed on a fiscal receipt (labels "
+                    "like MRC, MRC No. or machine registration code). It appears alongside the "
+                    "FS number on fiscal receipts and is absent on manual receipts; copy it "
+                    "verbatim and leave null when not printed."
                 ),
             ),
             DocField(

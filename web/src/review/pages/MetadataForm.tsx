@@ -110,6 +110,13 @@ export function MetadataForm({ fields, metadata, onChange, disabled }: Props) {
               (next) => setScalar(field.field, next),
               disabled,
             )}
+            {field.description && (
+              <div className="label pt-1">
+                <span className="label-text-alt text-base-content/60">
+                  {field.description}
+                </span>
+              </div>
+            )}
           </div>
         );
       })}

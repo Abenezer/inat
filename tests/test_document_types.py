@@ -1,5 +1,6 @@
 import pytest
 
+from inat.domain import SYSTEM_DOCUMENT_TYPES
 from inat.ports import AuthContext
 from tests.helpers import (
     classify_as,
@@ -49,7 +50,7 @@ async def test_admin_lists_system_types(client, container) -> None:
 
     assert resp.status_code == 200
     types = resp.json()["documentTypes"]
-    assert len(types) == 7
+    assert len(types) == len(SYSTEM_DOCUMENT_TYPES)
     invoice = next(t for t in types if t["code"] == "incoming_invoice")
     assert invoice["name"] == "Incoming Invoice"
     assert invoice["isSystem"] is True
@@ -86,7 +87,7 @@ async def test_admin_creates_custom_type(client, container) -> None:
     assert body["fields"][0]["field"] == "supplierName"
 
     listed = await client.get("/v1/document-types", headers=COOKIE)
-    assert len(listed.json()["documentTypes"]) == 8
+    assert len(listed.json()["documentTypes"]) == len(SYSTEM_DOCUMENT_TYPES) + 1
 
 
 async def test_custom_type_field_description_and_pattern_round_trip(client, container) -> None:

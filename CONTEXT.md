@@ -13,6 +13,15 @@ Terms used across the in@ document intake platform.
 - **Organization** (org): the authenticated user's tenant. Derived exclusively from the truAuth identity (a session cookie or an API key acting as its owner); never caller-supplied. All data is stored per-org.
 - **Submitter**: the authenticated user who submitted a document (their name, falling back to email). Derived from identity, not caller-claimed.
 
+## Withholding tax
+- **Withholding receipt**: a receipt the party making a payment issues to the party receiving it, evidencing tax withheld at source from that payment. Its taxpayer holds a claim against the tax authority for the withheld amount.
+- **Withholding agent**: the party that withholds tax from a payment it makes, and so issues the receipt. The customer on a *withholding receivable*, this business on a *withholding payable*. Distinct from the *taxpayer*, the party the receipt names as the claimant.
+- **Withheld tax**: tax withheld at source from a payment, owed by the payer to the tax authority on the payee's behalf and claimable by the payee from the tax authority. The payee never receives it, so it is not a payment and not income in hand.
+- **Withholding receivable**: a withholding receipt issued to this business by a customer acting as *withholding agent*, because they withheld tax from a payment they made us. It evidences a claim this business holds against the tax authority. The taxpayer is always this business, so the receipt never needs to name it; the withholding agent, being a customer, is named.
+- **Withholding payable**: a withholding receipt this business issues, as *withholding agent*, to a supplier when it withholds tax from a payment to them. It evidences tax this business owes the tax authority on the supplier's behalf; the supplier is the taxpayer and so the receipt names them, and this business's own name needs no field because it heads the receipt.
+- **Withholding rate**: the share of a payment withheld as tax, recorded as a decimal fraction like a VAT rate (0.03 for 3% on services, 0.30 for 30% on distributions). A single receipt may present more than one rate line but is recorded as one rate.
+- **Gross base**: the amount of the payment a withholding was computed on, before the tax is withheld — not the tax withheld and not the net paid out. Distinct from *withheld tax* by that same difference.
+
 ## Business context
 - **Business context**: free-text instructions per org describing the org's business (business name, customers, vendors, products, terminology, quirks), injected into every LLM call to sharpen classification, metadata extraction, and summaries. Edited by admins; distinct from *Organization*, which is the tenant identity itself.
 - **Business name**: the trading name of the org's business. It is system-owned: sourced from truAuth's `orgName` and cached in the platform; admins do not set it, but the free-text business context can add names (e.g. trade names, aliases) that elaborate on it.

@@ -1,4 +1,6 @@
 async def test_provisioning_creates_tenant_database_with_seed(container) -> None:
+    from inat.domain import SYSTEM_DOCUMENT_TYPES
+
     service = container.tenancy
 
     await service.provision("org-cdt")
@@ -6,20 +8,24 @@ async def test_provisioning_creates_tenant_database_with_seed(container) -> None
     tenant = service.tenant_db("org-cdt")
     assert set(await tenant.list_collection_names()) == {"document_types", "settings", "documents"}
     types = await tenant["document_types"].count_documents({})
-    assert types == 7
+    assert types == len(SYSTEM_DOCUMENT_TYPES)
     settings = await tenant["settings"].find_one({"_id": "tenant"})
     assert settings is not None
     assert settings["org_id"] == "org-cdt"
 
 
 async def test_provisioning_is_idempotent(container) -> None:
+    from inat.domain import SYSTEM_DOCUMENT_TYPES
+
     service = container.tenancy
 
     await service.provision("org-cdt")
     await service.provision("org-cdt")
 
     tenant = service.tenant_db("org-cdt")
-    assert await tenant["document_types"].count_documents({}) == 7
+    assert (
+        await tenant["document_types"].count_documents({}) == len(SYSTEM_DOCUMENT_TYPES)
+    )
 
 
 async def test_provisioning_refreshes_system_types_for_existing_tenants(container) -> None:

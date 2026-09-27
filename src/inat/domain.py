@@ -40,6 +40,91 @@ DATE_FIELD_DESCRIPTION = (
 )
 
 
+PARTY_TIN_DESCRIPTION = (
+    "The party's Tax Identification Number (TIN) on this document. A withholding "
+    "receipt prints up to three different 10-digit TINs, so read the right box: the "
+    "letterhead TIN is the party that issued the receipt, the 'Taxpayer's "
+    "Identification No.' box is the party that claims the withheld tax, and the TIN "
+    "printed vertically down the page margin is the tax authority's — never a field. "
+    "It is exactly 10 digits: digits only, no letters, spaces, dashes or other "
+    "characters. If the printed value contains stray characters (e.g. an 'O' or 'U' "
+    "standing in for '0'), normalize them to the correct digits. Leave null when not "
+    "printed — never invent one."
+)
+
+WITHHOLDING_RATE_DESCRIPTION = (
+    "The share of the Amount withheld as tax, as a decimal fraction: 0.03 for the "
+    "printed 3%, 0.30 for the printed 30%. Never record the printed percentage as a "
+    "whole number — 3% is 0.03, not 3. A correctly completed receipt fills in exactly "
+    "one of its two rate lines (3% on services, Art. 92/1; 30% on distributions, "
+    "Art. 92/4); when both are filled, take the first, top-down. The value must be "
+    "between 0 and 1."
+)
+
+
+def withholding_core_fields() -> list[DocField]:
+    """The five fields a withholding receipt carries whichever way it was issued.
+
+    Both withholding types share one definition of these, labels and guidance
+    included: they describe the same document mirrored, and a reviewer comparing
+    two receipts side by side should see identical help. The rate guidance in
+    particular is the only thing bounding it to 0-1, since a DocField cannot
+    express a numeric range.
+    """
+    return [
+        DocField(
+            field="date",
+            type=DocFieldType.date,
+            label="Date",
+            required=True,
+            description=DATE_FIELD_DESCRIPTION,
+        ),
+        DocField(
+            field="refNo",
+            type=DocFieldType.string,
+            label="Receipt number",
+            required=True,
+            description=(
+                "The receipt's own serial number exactly as printed, keeping leading "
+                "zeros (e.g. '000123'). This is the number the receipt is cited by in a "
+                "tax claim. Not the Sales Invoice No. (that is the invoice number field), "
+                "and not a bank voucher or cheque number — those are separate fields on "
+                "the form."
+            ),
+        ),
+        DocField(
+            field="amount",
+            type=DocFieldType.currency,
+            label="Amount",
+            required=True,
+            description=(
+                "The gross amount the withholding was computed on: the full invoice "
+                "amount before any tax was withheld (e.g. '100000.00'). Not the tax "
+                "withheld (that is the withheld amount field), and not the net amount "
+                "actually paid."
+            ),
+        ),
+        DocField(
+            field="rate",
+            type=DocFieldType.number,
+            label="Withholding rate",
+            required=True,
+            description=WITHHOLDING_RATE_DESCRIPTION,
+        ),
+        DocField(
+            field="withholdAmount",
+            type=DocFieldType.currency,
+            label="Withheld amount",
+            required=True,
+            description=(
+                "The amount of tax withheld from the Amount, in the same currency "
+                "(e.g. '3000.00'). This is the figure claimed from or paid to the tax "
+                "authority. It should equal Amount × rate."
+            ),
+        ),
+    ]
+
+
 def document_type_payload(doc_type: DocumentType) -> dict[str, Any]:
     return {
         "code": doc_type.code,
@@ -246,6 +331,104 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "otherwise copy verbatim — line items are not limited to the catalog. "
                     "Discount or credit lines may have negative unitPrice and amount; keep "
                     "their sign. Include all lines, do not merge them."
+                ),
+            ),
+        ],
+    ),
+    DocumentType(
+        code="withholding_receivable",
+        name="Withholding Receivable",
+        is_system=True,
+        description=(
+            "A tax withholding receipt a customer issued to us: they paid one of our "
+            "invoices less tax withheld at source, and gave us this receipt as our "
+            "evidence of it. The withheld tax is money the government owes us, which we "
+            "claim from the tax authority — not money the customer owes us. Our own name "
+            "and TIN appear on it as the taxpayer and are always ours, so they are not "
+            "recorded; the customer is recorded as the party that withheld."
+        ),
+        fields=[
+            *withholding_core_fields(),
+            DocField(
+                field="customerName",
+                type=DocFieldType.string,
+                label="Customer",
+                required=True,
+                description=(
+                    "The customer who withheld the tax and issued this receipt, taken from "
+                    "their letterhead at the top of the document. The Business context lists "
+                    "known customers with their TINs. If the letterhead TIN (customerTin) "
+                    "matches a listed customer's TIN, use that customer's Company Name "
+                    "exactly as listed — even when the printed wording differs. Otherwise "
+                    "copy the printed name verbatim including spelling and case."
+                ),
+            ),
+            DocField(
+                field="customerTin",
+                type=DocFieldType.string,
+                label="Customer TIN",
+                description=PARTY_TIN_DESCRIPTION,
+                pattern=r"^\d{10}$",
+            ),
+            DocField(
+                field="invoiceNumber",
+                type=DocFieldType.string,
+                label="Sales invoice number",
+                description=(
+                    "The number of one of our own outgoing invoices that this withholding "
+                    "was taken from, as printed in the receipt's Sales Invoice No. field. "
+                    "Leave null when not printed — many receipts leave it blank. This "
+                    "receipt is the evidence of the claim, so never substitute another "
+                    "number for it."
+                ),
+            ),
+        ],
+    ),
+    DocumentType(
+        code="withholding_payable",
+        name="Withholding Payable",
+        is_system=True,
+        description=(
+            "A tax withholding receipt we issued to a supplier: we paid one of their "
+            "invoices less tax we withheld at source, and gave them this receipt as their "
+            "evidence of it. The withheld tax is money we owe the tax authority on the "
+            "supplier's behalf, which they claim from the tax authority. This receipt "
+            "heads with our own name, so it is not recorded; the supplier is recorded as "
+            "the taxpayer named on it."
+        ),
+        fields=[
+            *withholding_core_fields(),
+            DocField(
+                field="supplierName",
+                type=DocFieldType.string,
+                label="Supplier",
+                required=True,
+                description=(
+                    "The supplier we withheld tax from, taken from this receipt's "
+                    "'Taxpayer's Name' box — not from the letterhead, which is our own name "
+                    "as the party that issued the receipt. The Business context lists known "
+                    "vendors with their TINs. If the Taxpayer's Identification No. "
+                    "(supplierTin) matches a listed vendor's TIN, use that vendor's Company "
+                    "Name exactly as listed — even when the printed wording differs. "
+                    "Otherwise copy the printed name verbatim including spelling and case."
+                ),
+            ),
+            DocField(
+                field="supplierTin",
+                type=DocFieldType.string,
+                label="Supplier TIN",
+                description=PARTY_TIN_DESCRIPTION,
+                pattern=r"^\d{10}$",
+            ),
+            DocField(
+                field="invoiceNumber",
+                type=DocFieldType.string,
+                label="Sales invoice number",
+                description=(
+                    "The number of the supplier's invoice we were paying when we withheld, "
+                    "as printed in the receipt's Sales Invoice No. field — typically the "
+                    "same number as the incoming invoice for that supplier. Leave null when "
+                    "not printed."
                 ),
             ),
         ],

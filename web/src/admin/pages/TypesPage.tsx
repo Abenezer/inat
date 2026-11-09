@@ -49,7 +49,7 @@ export function TypesPage() {
         description,
         fields: fields
           .filter((f) => f.field && f.label)
-          .map((f) => ({ field: f.field, type: f.type, label: f.label, description: "", required: f.required, pattern: "" })),
+          .map((f) => ({ field: f.field, type: f.type, label: f.label, description: "", hint: "", required: f.required, pattern: "" })),
       });
       setName("");
       setCode("");

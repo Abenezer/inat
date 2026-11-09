@@ -5,12 +5,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from httpx import HTTPError
+from httpx import HTTPError, HTTPStatusError
 from taskiq import AsyncBroker
 
 from inat.connectors import (
     EFOY_BILL_CONTRACT,
     EFOY_INVOICE_CONTRACT,
+    EFOY_WITHHOLDING_RECEIVABLE_CONTRACT,
     Connector,
     ConnectorService,
 )
@@ -33,6 +34,8 @@ def _payload_for_contract(target: Connector, payload: dict[str, Any]) -> dict[st
         return _efoy_invoice_payload(payload)
     if target.contract == EFOY_BILL_CONTRACT:
         return _efoy_bill_payload(payload)
+    if target.contract == EFOY_WITHHOLDING_RECEIVABLE_CONTRACT:
+        return _efoy_withholding_receivable_payload(payload)
     return payload
 
 
@@ -84,11 +87,50 @@ def _efoy_bill_payload(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _efoy_withholding_receivable_payload(
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    """Map a withholding-receivable document to efoy's receipt-intake contract.
+
+    The receipt carries no line items: efoy records the single actual withheld
+    amount against the outgoing invoice named by ``invoiceNumber``. The receipt
+    is the evidence of a claim against the tax authority, so it only annotates
+    the invoice and never changes its expected withholding or amount due.
+    """
+    metadata = payload.get("metadata") or {}
+    return {
+        "sourceSystem": "inat",
+        "sourceDocumentId": payload.get("documentId"),
+        "receiptNumber": metadata.get("refNo"),
+        "receiptDate": metadata.get("date") or None,
+        "customerName": metadata.get("customerName"),
+        "customerTin": metadata.get("customerTin") or None,
+        "invoiceNumber": metadata.get("invoiceNumber") or None,
+        "grossAmount": _as_decimal(metadata.get("amount")),
+        "rate": _as_decimal(metadata.get("rate")),
+        "withheldAmount": _as_decimal(metadata.get("withholdAmount")),
+        "fileUrl": payload.get("fileUrl"),
+    }
+
+
 def _as_decimal(value: Any) -> float:
     try:
         return float(value)
     except (TypeError, ValueError):
         return 0.0
+
+
+def _is_retryable(exc: HTTPError) -> bool:
+    """Only transient failures deserve another delivery attempt.
+
+    A 4xx is the target rejecting the payload (for example efoy's 409 when an
+    invoice number already belongs to another customer), so retrying it cannot
+    change the outcome; 5xx, timeouts, 408 and 429 remain retryable.
+    """
+    if isinstance(exc, HTTPStatusError):
+        status = exc.response.status_code
+        return status >= 500 or status in (408, 429)
+    return True
 
 
 @dataclass
@@ -154,8 +196,15 @@ class DispatchService:
 
         file_url = None
         if doc.file_ref:
+            # Cover the whole retry window: the connector reuses this URL across
+            # delivery attempts, so a 900s URL would expire before the last retry.
+            presign_seconds = max(
+                900, int(self.retry_base_seconds * (2**self.max_attempts - 1)) + 300
+            )
             file_url = await self.storage.presign_get(
-                org_id=org_id, object_key=doc.file_ref["objectKey"], expires_seconds=900
+                org_id=org_id,
+                object_key=doc.file_ref["objectKey"],
+                expires_seconds=presign_seconds,
             )
         payload = {
             "documentId": str(doc.id),
@@ -236,7 +285,9 @@ class DispatchService:
         self, target: Connector, payload: dict[str, Any]
     ) -> tuple[bool, int, str | None]:
         error: str | None = None
+        attempts = 0
         for attempt in range(1, self.max_attempts + 1):
+            attempts = attempt
             try:
                 await self.webhook.post(
                     url=target.url, payload=payload, api_key=target.api_key
@@ -244,9 +295,11 @@ class DispatchService:
                 return True, attempt, None
             except HTTPError as exc:
                 error = str(exc)
+                if not _is_retryable(exc):
+                    break
                 if attempt < self.max_attempts:
                     await asyncio.sleep(self.retry_base_seconds * (2 ** (attempt - 1)))
-        return False, self.max_attempts, error
+        return False, attempts, error
 
     async def _update(self, doc: Document, fields: dict[str, Any]) -> None:
         await self.mongo.documents(doc.org_id).update_one(

@@ -104,6 +104,7 @@ async def test_custom_type_field_description_and_pattern_round_trip(client, cont
                     "type": "string",
                     "label": "TIN",
                     "description": "exactly 10 digits",
+                    "hint": "10 digits, no spaces.",
                     "pattern": r"^\d{10}$",
                 }
             ],
@@ -114,11 +115,13 @@ async def test_custom_type_field_description_and_pattern_round_trip(client, cont
     assert created.status_code == 201
     field = created.json()["fields"][0]
     assert field["description"] == "exactly 10 digits"
+    assert field["hint"] == "10 digits, no spaces."
     assert field["pattern"] == r"^\d{10}$"
 
     listed = await client.get("/v1/document-types", headers=COOKIE)
     field = next(t for t in listed.json()["documentTypes"] if t["code"] == "tin_note")["fields"][0]
     assert field["description"] == "exactly 10 digits"
+    assert field["hint"] == "10 digits, no spaces."
     assert field["pattern"] == r"^\d{10}$"
 
 
@@ -207,6 +210,22 @@ async def test_system_types_carry_descriptions(client, container) -> None:
     assert "must pay" in types["incoming_invoice"]["description"]
     assert "owes us" in types["outgoing_invoice"]["description"]
     assert all("description" in t for t in types.values())
+
+
+async def test_system_types_carry_short_user_facing_hints(client, container) -> None:
+    await _as_admin(container)
+
+    listed = await client.get("/v1/document-types", headers=COOKIE)
+
+    for doc_type in listed.json()["documentTypes"]:
+        if not doc_type["isSystem"]:
+            continue
+        for field in doc_type["fields"]:
+            hint = field["hint"]
+            assert hint, f"{doc_type['code']}.{field['field']} has no hint"
+            assert len(hint) <= 100, f"{doc_type['code']}.{field['field']} hint is too long"
+            assert "Business context" not in hint
+            assert "verbatim" not in hint
 
 
 async def test_creates_type_with_description(client, container) -> None:

@@ -4,7 +4,7 @@ from decimal import Decimal
 from types import UnionType
 from typing import Any, get_args, get_origin
 
-from httpx import ConnectError
+from httpx import ConnectError, HTTPStatusError, Request, Response
 from pydantic import BaseModel, EmailStr
 from pydantic.fields import FieldInfo
 
@@ -186,9 +186,18 @@ class FakeWebhook:
     def __init__(self) -> None:
         self.posts: list[dict] = []
         self.failures: dict[str, int] = {}
+        self.status_failures: dict[str, list[int]] = {}
 
     async def post(self, *, url: str, payload: dict, api_key: str) -> None:
         self.posts.append({"url": url, "payload": payload, "api_key": api_key})
+        statuses = self.status_failures.get(url)
+        if statuses:
+            status = statuses.pop(0)
+            request = Request("POST", url)
+            response = Response(status, request=request, text=f"webhook {url} returned {status}")
+            raise HTTPStatusError(
+                f"webhook {url} returned {status}", request=request, response=response
+            )
         remaining = self.failures.get(url, 0)
         if remaining > 0:
             self.failures[url] = remaining - 1

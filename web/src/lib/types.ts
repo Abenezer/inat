@@ -16,6 +16,7 @@ export interface DocField {
   type: FieldType;
   label: string;
   description: string;
+  hint: string;
   required: boolean;
   pattern: string;
 }

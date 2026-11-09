@@ -8,6 +8,7 @@ from inat.db import Mongo
 GENERIC_CONTRACT = "generic"
 EFOY_INVOICE_CONTRACT = "efoy-invoice"
 EFOY_BILL_CONTRACT = "efoy-bill"
+EFOY_WITHHOLDING_RECEIVABLE_CONTRACT = "efoy-withholding-receivable"
 
 
 class Connector(BaseModel):

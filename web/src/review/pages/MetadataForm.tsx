@@ -11,6 +11,16 @@ function fieldInputClass(field: DocField): string {
   return `input input-bordered w-full ${field.required ? "input-primary" : ""}`;
 }
 
+// `description` is written for the extraction model and is far too detailed for
+// a reviewer, so the form shows the short, user-facing `hint` instead.
+function FieldHint({ hint }: { hint: string }) {
+  return (
+    <p className="mt-1 text-xs leading-relaxed text-base-content/60 whitespace-normal break-words">
+      {hint}
+    </p>
+  );
+}
+
 function renderScalarInput(
   field: DocField,
   value: unknown,
@@ -110,13 +120,7 @@ export function MetadataForm({ fields, metadata, onChange, disabled }: Props) {
               (next) => setScalar(field.field, next),
               disabled,
             )}
-            {field.description && (
-              <div className="label pt-1">
-                <span className="label-text-alt text-base-content/60">
-                  {field.description}
-                </span>
-              </div>
-            )}
+            {field.hint && <FieldHint hint={field.hint} />}
           </div>
         );
       })}

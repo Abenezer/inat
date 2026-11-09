@@ -18,6 +18,7 @@
 **Decisions:**
 - Connectors live in the tenant database (`connectors` collection), not the system database the spec's tenancy paragraph names — same pattern as document types and settings (tickets 02/08), keeping org isolation free via tenant-DB scoping.
 - Webhook delivery goes through a `WebhookClient` port faked in tests (`FakeWebhook` captures payloads and replays scripted failures); no live stub HTTP servers. Retry loop lives inside the job (5 attempts, exponential backoff, base delay configurable via `INAT_DISPATCH_RETRY_BASE_SECONDS`, 0 in tests).
+- Only transient failures retry: 5xx, 408, 429 and transport errors get another attempt; other 4xx (e.g. efoy's 409 when an invoice number belongs to another customer) fail immediately and land in DispatchFailed for manual resolution. The presigned `fileUrl` expiry is sized to cover the whole retry window, since the target reuses that URL across attempts.
 - Targets are authenticated with an `X-API-Key` header carrying the connector's truAuth API key (assumed contract; truAuth api-keys doc not available in this repo).
 - Approval enqueues the dispatch job; approve tests capture the submission instead of running the job, because the memory broker executes kiq'd tasks eagerly in the background.
 - Approving with no matching connectors completes the document with empty dispatch results. No connector DELETE endpoint (ticket lists create/update/disable/list only).

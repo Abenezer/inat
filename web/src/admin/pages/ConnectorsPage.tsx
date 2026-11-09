@@ -124,6 +124,7 @@ export function ConnectorsPage() {
               <option value="generic">generic</option>
               <option value="efoy-invoice">efoy-invoice</option>
               <option value="efoy-bill">efoy-bill</option>
+              <option value="efoy-withholding-receivable">efoy-withholding-receivable</option>
             </select>
           </div>
           <div className="card-actions justify-end mt-2">
@@ -154,6 +155,7 @@ export function ConnectorsPage() {
                           <option value="generic">generic</option>
                           <option value="efoy-invoice">efoy-invoice</option>
                           <option value="efoy-bill">efoy-bill</option>
+                          <option value="efoy-withholding-receivable">efoy-withholding-receivable</option>
                         </select>
                         <label className="label cursor-pointer justify-start gap-2">
                           <input type="checkbox" className="checkbox checkbox-sm" checked={draft.enabled} disabled={busy} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} />

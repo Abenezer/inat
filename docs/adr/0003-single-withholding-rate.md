@@ -40,6 +40,10 @@ Consequences:
 
 ## Dispatch is deliberately deferred
 
+> **Update:** dispatch for `withholding_receivable` was added in
+> `docs/adr/0004-withholding-receivable-attaches-to-invoice.md`. This section
+> now applies to `withholding_payable` only.
+
 These two types are **capture-only**. No connector is bound to them, and no
 dispatch contract is added, so approving one completes the document with empty
 dispatch results (`src/inat/dispatch.py:224-227`) — which is the platform

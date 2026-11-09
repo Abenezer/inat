@@ -16,6 +16,7 @@ class DocFieldBody(BaseModel):
     type: DocFieldType
     label: str = Field(min_length=1)
     description: str = ""
+    hint: str = ""
     required: bool = False
     pattern: str = ""
 

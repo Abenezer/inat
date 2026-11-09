@@ -18,6 +18,7 @@ class DocField(BaseModel):
     type: DocFieldType
     label: str
     description: str = ""
+    hint: str = ""
     required: bool = False
     pattern: str = ""
 
@@ -78,6 +79,7 @@ def withholding_core_fields() -> list[DocField]:
             label="Date",
             required=True,
             description=DATE_FIELD_DESCRIPTION,
+            hint="Date the receipt was issued.",
         ),
         DocField(
             field="refNo",
@@ -91,6 +93,7 @@ def withholding_core_fields() -> list[DocField]:
                 "and not a bank voucher or cheque number — those are separate fields on "
                 "the form."
             ),
+            hint="The receipt's own serial number.",
         ),
         DocField(
             field="amount",
@@ -103,6 +106,7 @@ def withholding_core_fields() -> list[DocField]:
                 "withheld (that is the withheld amount field), and not the net amount "
                 "actually paid."
             ),
+            hint="Payment amount before withholding tax.",
         ),
         DocField(
             field="rate",
@@ -110,6 +114,7 @@ def withholding_core_fields() -> list[DocField]:
             label="Withholding rate",
             required=True,
             description=WITHHOLDING_RATE_DESCRIPTION,
+            hint="Decimal rate: 0.03 for 3%, 0.30 for 30%.",
         ),
         DocField(
             field="withholdAmount",
@@ -121,6 +126,7 @@ def withholding_core_fields() -> list[DocField]:
                 "(e.g. '3000.00'). This is the figure claimed from or paid to the tax "
                 "authority. It should equal Amount × rate."
             ),
+            hint="Tax withheld from the amount.",
         ),
     ]
 
@@ -137,6 +143,7 @@ def document_type_payload(doc_type: DocumentType) -> dict[str, Any]:
                 "type": f.type.value,
                 "label": f.label,
                 "description": f.description,
+                "hint": f.hint,
                 "required": f.required,
                 "pattern": f.pattern,
             }
@@ -167,6 +174,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "— even when the printed wording differs. Otherwise copy the printed name "
                     "verbatim including spelling and case (e.g. 'Canopy Supplies')."
                 ),
+                hint="Who billed us. Matched to a known vendor where possible.",
             ),
             DocField(
                 field="supplierTin",
@@ -181,6 +189,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "normalize them to the correct digits. Leave null when not printed — "
                     "never invent one."
                 ),
+                hint="Supplier's 10-digit TIN, if printed.",
                 pattern=r"^\d{10}$",
             ),
             DocField(
@@ -194,6 +203,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "'FS No 00160057'); a manual receipt prints a plain number (e.g. '00123'). "
                     "Copy whichever is present, verbatim."
                 ),
+                hint="Number printed on the invoice or receipt.",
             ),
             DocField(
                 field="mrc",
@@ -207,12 +217,14 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "number on fiscal receipts and is absent on manual receipts; copy it verbatim "
                     "and leave null when not printed."
                 ),
+                hint="Code printed at the end of a fiscal receipt.",
             ),
             DocField(
                 field="date",
                 type=DocFieldType.date,
                 label="Date",
                 description=DATE_FIELD_DESCRIPTION,
+                hint="Invoice date.",
             ),
             DocField(
                 field="amount",
@@ -223,6 +235,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "The total amount due on the invoice, including VAT "
                     "(e.g. '29756.25')."
                 ),
+                hint="Total due, including VAT.",
             ),
             DocField(
                 field="category",
@@ -237,6 +250,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "specific or catch-all — fits. Never invent, translate or paraphrase a "
                     "category."
                 ),
+                hint="Expense category for this bill.",
             ),
             DocField(
                 field="lineItems",
@@ -252,6 +266,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "the catalog. Discount or credit lines may have negative unitPrice and "
                     "amount; keep their sign. Include all lines, do not merge them."
                 ),
+                hint="Each item purchased, with quantity, price, VAT and subtotal.",
             ),
         ],
     ),
@@ -276,6 +291,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "— even when the printed wording differs. Otherwise copy the printed name "
                     "verbatim including spelling and case (e.g. 'Canopy Hotel')."
                 ),
+                hint="Who we billed. Matched to a known customer where possible.",
             ),
             DocField(
                 field="customerTin",
@@ -290,6 +306,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "normalize them to the correct digits. Leave null when not printed — "
                     "never invent one."
                 ),
+                hint="Customer's 10-digit TIN, if printed.",
                 pattern=r"^\d{10}$",
             ),
             DocField(
@@ -301,12 +318,14 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "The invoice number exactly as printed, keeping leading zeros "
                     "(e.g. '0000266')."
                 ),
+                hint="Number printed on our invoice.",
             ),
             DocField(
                 field="date",
                 type=DocFieldType.date,
                 label="Date",
                 description=DATE_FIELD_DESCRIPTION,
+                hint="Invoice date.",
             ),
             DocField(
                 field="amount",
@@ -317,6 +336,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "The total amount due on the invoice, including VAT "
                     "(e.g. '29756.25')."
                 ),
+                hint="Total due, including VAT.",
             ),
             DocField(
                 field="lineItems",
@@ -332,6 +352,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "Discount or credit lines may have negative unitPrice and amount; keep "
                     "their sign. Include all lines, do not merge them."
                 ),
+                hint="Each item sold, with quantity, price, VAT and subtotal.",
             ),
         ],
     ),
@@ -362,12 +383,14 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "exactly as listed — even when the printed wording differs. Otherwise "
                     "copy the printed name verbatim including spelling and case."
                 ),
+                hint="Customer who issued the receipt and withheld the tax.",
             ),
             DocField(
                 field="customerTin",
                 type=DocFieldType.string,
                 label="Customer TIN",
                 description=PARTY_TIN_DESCRIPTION,
+                hint="The customer's 10-digit TIN from the letterhead.",
                 pattern=r"^\d{10}$",
             ),
             DocField(
@@ -381,6 +404,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "receipt is the evidence of the claim, so never substitute another "
                     "number for it."
                 ),
+                hint="Our sales invoice number this withholding relates to.",
             ),
         ],
     ),
@@ -412,12 +436,14 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "Name exactly as listed — even when the printed wording differs. "
                     "Otherwise copy the printed name verbatim including spelling and case."
                 ),
+                hint="Supplier named as the taxpayer on the receipt.",
             ),
             DocField(
                 field="supplierTin",
                 type=DocFieldType.string,
                 label="Supplier TIN",
                 description=PARTY_TIN_DESCRIPTION,
+                hint="The supplier's 10-digit TIN from the Taxpayer box.",
                 pattern=r"^\d{10}$",
             ),
             DocField(
@@ -430,6 +456,7 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                     "same number as the incoming invoice for that supplier. Leave null when "
                     "not printed."
                 ),
+                hint="Supplier invoice number this withholding relates to.",
             ),
         ],
     ),
@@ -447,23 +474,27 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 type=DocFieldType.string,
                 label="Counterparty",
                 required=True,
+                hint="The other party to the contract.",
             ),
             DocField(
                 field="startDate",
                 type=DocFieldType.date,
                 label="Start date",
                 description=DATE_FIELD_DESCRIPTION,
+                hint="When the contract starts.",
             ),
             DocField(
                 field="endDate",
                 type=DocFieldType.date,
                 label="End date",
                 description=DATE_FIELD_DESCRIPTION,
+                hint="When the contract ends.",
             ),
             DocField(
                 field="amount",
                 type=DocFieldType.currency,
                 label="Amount",
+                hint="Contract value, if stated.",
             ),
         ],
     ),
@@ -481,23 +512,27 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 type=DocFieldType.string,
                 label="Supplier",
                 required=True,
+                hint="The supplier we are ordering from.",
             ),
             DocField(
                 field="poNumber",
                 type=DocFieldType.string,
                 label="PO number",
                 required=True,
+                hint="The purchase order number.",
             ),
             DocField(
                 field="date",
                 type=DocFieldType.date,
                 label="Date",
                 description=DATE_FIELD_DESCRIPTION,
+                hint="Date the order was issued.",
             ),
             DocField(
                 field="amount",
                 type=DocFieldType.currency,
                 label="Amount",
+                hint="Order total, if stated.",
             ),
         ],
     ),
@@ -515,17 +550,20 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 type=DocFieldType.string,
                 label="Employee",
                 required=True,
+                hint="The employee the letter is about.",
             ),
             DocField(
                 field="letterType",
                 type=DocFieldType.string,
                 label="Letter type",
+                hint="What the letter is about, e.g. offer, leave or termination.",
             ),
             DocField(
                 field="date",
                 type=DocFieldType.date,
                 label="Date",
                 description=DATE_FIELD_DESCRIPTION,
+                hint="Date the letter was issued.",
             ),
         ],
     ),
@@ -543,23 +581,27 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 type=DocFieldType.string,
                 label="Account holder",
                 required=True,
+                hint="Name on the bank account.",
             ),
             DocField(
                 field="accountNumber",
                 type=DocFieldType.string,
                 label="Account number",
+                hint="The account number.",
             ),
             DocField(
                 field="periodStart",
                 type=DocFieldType.date,
                 label="Period start",
                 description=DATE_FIELD_DESCRIPTION,
+                hint="Start of the statement period.",
             ),
             DocField(
                 field="periodEnd",
                 type=DocFieldType.date,
                 label="Period end",
                 description=DATE_FIELD_DESCRIPTION,
+                hint="End of the statement period.",
             ),
         ],
     ),
@@ -576,12 +618,14 @@ SYSTEM_DOCUMENT_TYPES: list[DocumentType] = [
                 field="subject",
                 type=DocFieldType.string,
                 label="Subject",
+                hint="What the letter is about.",
             ),
             DocField(
                 field="date",
                 type=DocFieldType.date,
                 label="Date",
                 description=DATE_FIELD_DESCRIPTION,
+                hint="Date the letter was issued.",
             ),
         ],
     ),

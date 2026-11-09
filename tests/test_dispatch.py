@@ -31,6 +31,7 @@ async def _connector(
     api_key: str = "erp-key",
     enabled: bool = True,
     document_types: tuple[str, ...] = ("incoming_invoice",),
+    contract: str = "generic",
 ) -> dict:
     resp = await client.post(
         "/v1/connectors",
@@ -40,6 +41,7 @@ async def _connector(
             "apiKey": api_key,
             "enabled": enabled,
             "documentTypes": list(document_types),
+            "contract": contract,
         },
         headers=COOKIE,
     )
@@ -172,6 +174,40 @@ async def test_failing_target_retried_then_completed(client, container) -> None:
     ]
 
 
+async def test_conflict_fails_without_retry(client, container) -> None:
+    await _as_admin(container)
+    await _connector(client)
+    container.webhook.status_failures[ERP_URL] = [409]
+
+    resp = await pending_review_document(client, container)
+    doc_id = resp.json()["documentId"]
+    await _approve_and_drain(client, container, doc_id)
+
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "DispatchFailed"
+    assert len(container.webhook.posts) == 1
+    assert stored["dispatch_results"][0]["status"] == "failed"
+    assert stored["dispatch_results"][0]["attempts"] == 1
+    assert "409" in stored["dispatch_results"][0]["error"]
+
+
+async def test_server_error_is_retried(client, container) -> None:
+    await _as_admin(container)
+    await _connector(client)
+    container.webhook.status_failures[ERP_URL] = [502, 502]
+
+    resp = await pending_review_document(client, container)
+    doc_id = resp.json()["documentId"]
+    await _approve_and_drain(client, container, doc_id)
+
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "Completed"
+    assert len(container.webhook.posts) == 3
+    assert stored["dispatch_results"] == [
+        {"connector": "erp", "status": "delivered", "attempts": 3}
+    ]
+
+
 async def test_exhausted_retries_fail_dispatch_notify_and_audit(client, container) -> None:
     await _as_admin(container)
     await _connector(client)
@@ -276,6 +312,50 @@ async def test_efoy_contract_maps_metadata_to_top_level(client, container) -> No
     assert line["quantity"] == 1.0
     assert isinstance(line["quantity"], float)
     assert isinstance(line["unitPrice"], float)
+
+    stored = await stored_document(container, resp)
+    assert stored["status"] == "Completed"
+
+
+async def test_efoy_withholding_receivable_contract_maps_receipt_to_intake(
+    client, container
+) -> None:
+    await _as_admin(container)
+    created = await client.post(
+        "/v1/connectors",
+        json={
+            "name": "efoy-withholding",
+            "url": ERP_URL,
+            "apiKey": "erp-key",
+            "documentTypes": ["withholding_receivable"],
+            "contract": "efoy-withholding-receivable",
+        },
+        headers=COOKIE,
+    )
+    assert created.status_code == 201
+    assert created.json()["contract"] == "efoy-withholding-receivable"
+
+    resp = await pending_review_document(client, container, doc_type="withholding_receivable")
+    doc_id = resp.json()["documentId"]
+    await _approve_and_drain(client, container, doc_id)
+
+    post = container.webhook.posts[0]
+    payload = post["payload"]
+    assert payload["sourceSystem"] == "inat"
+    assert payload["sourceDocumentId"] == doc_id
+    assert payload["receiptNumber"] == "fake-value"
+    assert payload["receiptDate"] == "2026-01-01"
+    assert payload["customerName"] == "fake-value"
+    assert payload["customerTin"] == "1111111111"
+    assert payload["invoiceNumber"] == "fake-value"
+    assert payload["grossAmount"] == 1.0
+    assert isinstance(payload["grossAmount"], float)
+    assert payload["rate"] == 1.0
+    assert isinstance(payload["rate"], float)
+    assert payload["withheldAmount"] == 1.0
+    assert isinstance(payload["withheldAmount"], float)
+    assert payload["fileUrl"].startswith("https://storage.example/")
+    assert "metadata" not in payload
 
     stored = await stored_document(container, resp)
     assert stored["status"] == "Completed"

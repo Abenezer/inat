@@ -35,7 +35,7 @@ export interface AdminDocumentType {
   name: string;
   description?: string;
   isSystem: boolean;
-  fields: { field: string; type: string; label: string; description: string; required: boolean; pattern: string }[];
+  fields: { field: string; type: string; label: string; description: string; hint: string; required: boolean; pattern: string }[];
 }
 
 export interface StorageSettings {
@@ -103,7 +103,7 @@ export function createDocumentType(body: {
   name: string;
   code: string;
   description: string;
-  fields: { field: string; type: string; label: string; description: string; required: boolean; pattern: string }[];
+  fields: { field: string; type: string; label: string; description: string; hint: string; required: boolean; pattern: string }[];
 }): Promise<AdminDocumentType> {
   return adminRequest<AdminDocumentType>("/v1/document-types", {
     method: "POST",

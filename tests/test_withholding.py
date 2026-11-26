@@ -29,8 +29,8 @@ SAMPLE_RECEIVABLE = {
     "withholdAmount": "3000.00",
 }
 
-# The reverse: a receipt Example Business issued. Our own TIN heads the page; the supplier
-# is the taxpayer named in the box.
+# The reverse: a receipt Example Business issued. Our own TIN heads the page;
+# the supplier is the taxpayer named in the box.
 SAMPLE_PAYABLE = {
     "supplierName": "ACME Corp",
     "supplierTin": "0009876543",

@@ -9,7 +9,7 @@ both directions.
 - **`withholding_payable`** — we withheld tax from a payment we made a
   supplier. It evidences tax **we** owe the tax authority on their behalf.
 
-A user submits a Example Customer PLC withholding receipt; it classifies as
+A user submits an Example Customer PLC withholding receipt; it classifies as
 `withholding_receivable`, the date, receipt number, gross amount, rate and
 withheld amount extract along with the customer, a reviewer sees and corrects
 them, and approval completes the document. The same path works for a receipt we

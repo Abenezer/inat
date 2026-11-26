@@ -2,6 +2,10 @@
 __pycache__/
 *.py[cod]
 .env
+.env.*
+!.env.example
+.kilo/
+.mf/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
